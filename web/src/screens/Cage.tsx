@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { C, FROZEN, GREEN, STILL, boxOf, digits, digitsW, lamp, loadImage, pellet, rat, rng, run, sheet, stage, wheel } from '../art/lab'
+import { PHONE, C, FROZEN, GREEN, STILL, boxOf, digits, digitsW, lamp, loadImage, pellet, rat, rng, run, sheet, stage, wheel } from '../art/lab'
 import type { Stage } from '../art/lab'
 import { chart } from '../art/paper'
 import { useScene } from '../art/useScene'
@@ -76,7 +76,7 @@ export function Cage({ person }: { person: Person }) {
     if (!canvas || !cageEl || !cardEl || !colsEl || !clipc || !svgc || !btnEl || !logoEl || !exportCard) return () => undefined
 
     // the sheet: look 3's whole hand, a crop of its strip render (band 165-245, LED at 215, 125), its grid carried across the card
-    const ck = (0.66 * cardEl.getBoundingClientRect().width) / 456
+    const ck = Math.min(0.66, (0.66 * cardEl.getBoundingClientRect().width) / 456) // never larger than on desktop
     const clip = await chart(clipc, '/art/strip-bare.png', { sx: 0, sy: 10, sw: 680, sh: 240, dx: 0, dy: 12, k: ck })
     // the trace, smooth on paper: down out of the band, under the hand, one beat, to the card's edge
     const cW = clip.w, TB = Math.round(((180 * ck) / 0.66 + 12) / 4) * 4, bx0 = 205 * ck, by0 = 195 * ck + 12, runX = bx0 + 70 * ck
@@ -99,7 +99,7 @@ export function Cage({ person }: { person: Person }) {
     oc.drawImage(img, 0, 0)
     const pic = new Uint32Array(oc.getImageData(0, 0, img.width, img.height).data.buffer)
 
-    const s = stage(canvas, PX), W = s.w, H = s.h, base = canvas.getBoundingClientRect(), narrow = W < 160
+    const s = stage(canvas, PX), W = s.w, H = s.h, base = canvas.getBoundingClientRect(), narrow = matchMedia(PHONE).matches
     const box = (el: Element) => boxOf(el, base, PX)
     const cg = box(cageEl), card = box(cardEl), cols = box(colsEl), lb = box(logoEl)
     const wh = r.wheel.current ? box(r.wheel.current) : { x: 0, y: 0, w: 0, h: 0 }
