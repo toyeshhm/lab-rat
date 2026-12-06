@@ -191,6 +191,9 @@ def person_cards(experiments: list[Experiment]) -> list[Card]:
                         "gap": round(statistics.fmean(a) - statistics.fmean(b), 1),
                         "n_a": len(a),
                         "n_b": len(b),
+                        # every night's value, export nights first: the app draws one per night
+                        "a_values": [round(v, 1) for v in a],
+                        "b_values": [round(v, 1) for v in b],
                         "p": stats.permutation_p(a, b),
                         "needed": stats.nights_needed(a, b),
                     },
