@@ -47,5 +47,5 @@ export default function App() {
   const choose = (label: string) => { localStorage.setItem(LAST, label); location.hash = `#/app/${label}` }
   // a sync replaces that person's nights in App, so switching away and back keeps them
   const synced = (label: string, d: Refresh) => setResults((r) => r && { ...r, people: r.people.map((p) => (p.label === label ? { ...p, cards: d.cards, timeline: d.timeline, nights: d.nights } : p)) })
-  return <Dashboard key={person.label} person={person} people={people} onSwitch={choose} onSynced={synced} />
+  return <Dashboard key={person.label} person={person} people={people} room={results.room} onSwitch={choose} onSynced={synced} />
 }

@@ -123,33 +123,43 @@ export function verdictFor(p: number, a: number[], b: number[]): string {
   return `need ${more} more night${more > 1 ? 's' : ''}`
 }
 
-export type Effect = { hitMean: number; missMean: number; nHit: number; nMiss: number; p: number; verdict: string } | null
-// sleep score on nights the habit was kept against nights it wasn't (only for habits that aren't sleep itself)
-export function effect(nights: Night[], h: Habit): Effect {
-  if (!['bedtime', 'steps', 'workout'].includes(h.measure)) return null
+export type Effect = { metric: string; label: string; unit: string; hitMean: number; missMean: number; nHit: number; nMiss: number; p: number; verdict: string } | null
+// which finding a habit tests: bedtime habits go with the late/early-bedtime card, and so on
+export const CARD_FOR: Partial<Record<Measure, string>> = { bedtime: 'bedtime', steps: 'active', workout: 'workout' }
+// a sleep measure on nights the habit was kept against nights it wasn't. The measure is the one the matching
+// finding led with (picked by the backend across all measures with FDR control), else sleep score; it is never
+// re-picked here, so a habit can't go fishing. Only habits that aren't sleep itself get this.
+export function effect(nights: Night[], h: Habit, cards: Card[]): Effect {
+  const key = CARD_FOR[h.measure]
+  if (key === undefined) return null
+  const row = cards.find((c) => c.key === key)?.rows[0]
+  const metric = row?.metric ?? 'sleep_score', label = row?.label ?? 'sleep score', unit = row?.unit ?? 'pts'
   const a: number[] = [], b: number[] = []
   for (const n of nights) {
-    const k = hit(n, h), s = n.values['sleep_score']
+    const k = hit(n, h), s = n.values[metric]
     if (k === null || s === undefined) continue
     ;(k ? a : b).push(s)
   }
   if (a.length < 2 || b.length < 2) return null
   const p = permutationP(a, b)
-  return { hitMean: mean(a), missMean: mean(b), nHit: a.length, nMiss: b.length, p, verdict: verdictFor(p, a, b) }
+  return { metric, label, unit, hitMean: mean(a), missMean: mean(b), nHit: a.length, nMiss: b.length, p, verdict: verdictFor(p, a, b) }
 }
 
 // --- suggestions from the experiments Lab Rat already found in this person's data
 const median = (xs: number[]) => { const s = [...xs].sort((x, y) => x - y), m = Math.floor(s.length / 2); return s.length % 2 ? s[m] ?? 0 : ((s[m - 1] ?? 0) + (s[m] ?? 0)) / 2 }
 let seq = 0
 export const newId = (): string => `h${Date.now().toString(36)}${(seq++).toString(36)}`
-export function suggested(p: Person): Habit[] {
-  const keys = new Set(p.cards.map((c: Card) => c.key)), out: Habit[] = []
+// the habit that would test a finding, in this person's own numbers (median bedtime, median steps)
+export function habitFor(p: Person, key: string): Habit | null {
   const onsets = p.timeline.map((n) => n.onset_h), steps = p.timeline.flatMap((n) => (n.steps === null ? [] : [n.steps]))
-  if (keys.has('bedtime') && onsets.length) out.push({ id: newId(), name: 'Earlier bedtime', measure: 'bedtime', target: Math.round(median(onsets) * 4) / 4 })
-  if (keys.has('active') && steps.length) out.push({ id: newId(), name: 'Active day', measure: 'steps', target: Math.round(median(steps) / 500) * 500 })
-  if (keys.has('workout')) out.push({ id: newId(), name: 'Work out', measure: 'workout', target: 1 })
-  out.push({ id: newId(), name: 'Good night', measure: 'sleep_score', target: 80 })
-  return out
+  if (key === 'bedtime' && onsets.length) return { id: newId(), name: 'Earlier bedtime', measure: 'bedtime', target: Math.round(median(onsets) * 4) / 4 }
+  if (key === 'active' && steps.length) return { id: newId(), name: 'Active day', measure: 'steps', target: Math.round(median(steps) / 500) * 500 }
+  if (key === 'workout') return { id: newId(), name: 'Work out', measure: 'workout', target: 1 }
+  return null
+}
+export function suggested(p: Person): Habit[] {
+  const out = ['bedtime', 'active', 'workout'].filter((k) => p.cards.some((c: Card) => c.key === k)).flatMap((k) => habitFor(p, k) ?? [])
+  return [...out, { id: newId(), name: 'Good night', measure: 'sleep_score', target: 80 }]
 }
 
 // --- saved in this browser, per person (no accounts for the demo)

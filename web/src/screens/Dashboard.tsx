@@ -2,8 +2,9 @@ import { useEffect, useState } from 'react'
 import { PixelRat } from '../art/PixelRat'
 import { MEASURES, effect, formatValue, load, nightName, progress, save, targetText, value } from '../habits'
 import type { Habit, Measure } from '../habits'
-import type { Night, Person, Refresh } from '../model'
+import type { Night, Person, Refresh, RoomRow } from '../model'
 import { MeasureChart, NightDots, Sparkline } from './charts'
+import { Findings } from './Findings'
 import { HabitEditor } from './HabitEditor'
 
 // what the band measured, in the order people read a sleep report
@@ -23,8 +24,8 @@ function vsAverage(m: Measure, nights: Night[], last: Night): string {
 }
 
 // Logged-in home: last night's numbers from the band, then every habit with its progress at a glance.
-export function Dashboard({ person, people, onSwitch, onSynced }: {
-  person: Person; people: Person[]; onSwitch: (label: string) => void; onSynced: (label: string, d: Refresh) => void
+export function Dashboard({ person, people, room, onSwitch, onSynced }: {
+  person: Person; people: Person[]; room: RoomRow[]; onSwitch: (label: string) => void; onSynced: (label: string, d: Refresh) => void
 }) {
   const [habits, setHabits] = useState<Habit[]>(() => load(person))
   const [editing, setEditing] = useState<Habit | 'new' | null>(null)
@@ -89,6 +90,14 @@ export function Dashboard({ person, people, onSwitch, onSynced }: {
           )}
         </section>
 
+        <section aria-labelledby="find-h">
+          <div className="sec-head">
+            <h2 id="find-h">What your nights already show</h2>
+            <p className="fine">Natural experiments in nights the band already measured. Differences, not causes.</p>
+          </div>
+          <Findings person={person} room={room} habits={habits} onTrack={upsert} />
+        </section>
+
         <section aria-labelledby="hab-h">
           <div className="sec-head">
             <h2 id="hab-h">Your habits</h2>
@@ -97,7 +106,7 @@ export function Dashboard({ person, people, onSwitch, onSynced }: {
           {habits.length === 0 && <p className="empty">No habits yet. Add one, like "in bed by 00:30", and Lab Rat checks every night the band measured.</p>}
           <ul className="habits">
             {habits.map((h) => {
-              const pr = progress(nights, h), fx = effect(nights, h), isOpen = open === h.id
+              const pr = progress(nights, h), fx = effect(nights, h, person.cards), isOpen = open === h.id
               return (
                 <li key={h.id} className={isOpen ? 'habit open' : 'habit'}>
                   <div className="habit-row">
@@ -118,7 +127,7 @@ export function Dashboard({ person, people, onSwitch, onSynced }: {
                       <p className="says">
                         <b>What the band says: </b>
                         {fx
-                          ? <>on the {fx.nHit} nights you kept it, sleep score averaged <b>{Math.round(fx.hitMean)}</b>; on the other {fx.nMiss}, <b>{Math.round(fx.missMean)}</b>. Lab Rat's verdict: <span className="chip">{fx.verdict}</span></>
+                          ? <>on the {fx.nHit} nights you kept it, {fx.label} averaged <b>{Math.round(fx.hitMean)} {fx.unit}</b>; on the other {fx.nMiss}, <b>{Math.round(fx.missMean)} {fx.unit}</b>. Lab Rat's verdict: <span className="chip">{fx.verdict}</span></>
                           : MEASURES[h.measure].rule === 'done' || ['bedtime', 'steps'].includes(h.measure)
                             ? 'needs at least two kept and two missed nights before it can compare your sleep.'
                             : `kept on ${pr.hits} of the ${pr.known} nights the band measured.`}

@@ -24,7 +24,7 @@ export type Night = {
 }
 export type Person = { label: string; nights: number; cards: Card[]; timeline: Night[] }
 export type RoomRow = {
-  key: string; a_label: string; label: string; headline: string; gap: number; people: number; same_direction: number; verdict: string
+  key: string; a_label: string; metric: string; label: string; unit: string; headline: string; gap: number; people: number; same_direction: number; verdict: string
 }
 export type Results = { people: Person[]; room: RoomRow[] }
 // GET /api/live/refresh/{label}: the same cards, re-judged with nights pulled live from Sensor Bio.
