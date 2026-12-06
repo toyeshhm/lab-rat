@@ -230,7 +230,14 @@ export function Cage({ person }: { person: Person }) {
         s.rect(outX, L.out.y, L.slotW, L.unitH, C.void)
         if (T >= 0 || step % 12 < 9) pellet(s, outX, L.out.y, { w: L.slotW, h: L.unitH, empty: true, ec: C.bone })
       }
-      if (land !== null && L2 >= 0 && L2 < 0.45) { const u = L2 / 0.45; pellet(s, outX, Math.round(cg.y + (L.out.y - cg.y) * u * u), { w: L.slotW, h: L.unitH, live: true }) }
+      // where the first live night lands: its own column, on whichever side the new data put it
+      let dropX = outX, dropY = L.out.y
+      if (fresh) {
+        const F = layout(fresh, exportCard), ai = F.rw.a_live.indexOf(true), bi = F.rw.b_live.indexOf(true)
+        const side = ai >= 0 ? 'a' : 'b', i = ai >= 0 ? ai : bi, v = side === 'a' ? F.a[i] : F.b[i]
+        if (i >= 0 && v !== undefined) { dropX = F.slotX(side, i); dropY = floor - Math.max(F.unitH, Math.round(v * F.scale)) }
+      }
+      if (land !== null && L2 >= 0 && L2 < 0.45) { const u = L2 / 0.45; pellet(s, dropX, Math.round(cg.y + (dropY - cg.y) * u * u), { w: L.slotW, h: L.unitH, live: true }) }
       // the cage card, clipped to the lid: the screen's one framed thing
       const clipAt = (cx: number) => { s.rect(cx, cg.y + 1, 2, card.y - cg.y + 2, C.rust); s.rect(cx - 1, card.y - 1, 4, 2, C.ember) }
       clipAt(card.x + 6); clipAt(card.x + card.w - 8)
@@ -245,7 +252,7 @@ export function Cage({ person }: { person: Person }) {
         for (const [x0, h] of [[P.x, hA], [P.x + cw2 + 2, hB]] as const) for (let y = bot; y > bot - h; y -= ph + 1) pellet(s, x0, y - ph, { w: cw2, h: ph })
       }
       rat(s, lb.x + lb.w / 2 + 2, lb.y + lb.h - 2, { k: narrow ? 0.7 : 1, pose: 'sleep', step })
-      bfx.o.x = outX + L.slotW / 2
+      bfx.o.x = dropX + L.slotW / 2; bfx.o.y = dropY + L.unitH / 2 + 30
       bfx.start = land === null ? 1e9 : land + 0.45
       s.drawFx(t)
       s.show()
