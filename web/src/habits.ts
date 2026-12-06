@@ -107,10 +107,11 @@ export function permutationP(a: number[], b: number[]): number {
   return (hits + 1) / (rounds + 1)
 }
 const variance = (xs: number[]) => { const m = mean(xs); return xs.reduce((s, x) => s + (x - m) ** 2, 0) / (xs.length - 1) }
+const pooledVar = (a: number[], b: number[]) => ((a.length - 1) * variance(a) + (b.length - 1) * variance(b)) / (a.length + b.length - 2)
 export function nightsNeeded(a: number[], b: number[]): number | null {
   const gap = mean(a) - mean(b)
   if (Math.abs(gap) < 1e-9) return null
-  const pooled = ((a.length - 1) * variance(a) + (b.length - 1) * variance(b)) / (a.length + b.length - 2)
+  const pooled = pooledVar(a, b)
   if (pooled < 1e-9) return 2
   return Math.max(2, Math.ceil((2 * (1.959964 + 0.841621) ** 2 * pooled) / gap ** 2))
 }
@@ -165,6 +166,24 @@ export function effect(nights: Night[], h: Habit, cards: Card[]): Row[] {
   if (!lead) return []
   const rest = Object.keys(SLEEP).filter((m) => m !== leadMetric).flatMap((m) => compare(nights, h, m, restAlpha) ?? [])
   return [lead, ...rest.sort((x, y) => x.p - y.p)]
+}
+
+// which way is "better" follows how the band scores sleep: more REM and deep sleep, higher HRV and scores,
+// falling asleep sooner and a lower resting heart rate in sleep
+const HIGHER_BETTER = new Set(['sleep_score', 'deep_sleep_minutes', 'rem_sleep_minutes', 'sleep_avg_hrv_rmssd_ms', 'daily_recovery_score'])
+// how far apart kept and missed nights are, in units of how much a night usually swings (Cohen's d);
+// size says how noticeable a gap is, and the row's verdict says how sure Lab Rat is that it's real
+export type Indicator = { row: Row; size: number; better: boolean; strength: 'big' | 'some' | 'little' }
+export function indicators(rows: Row[]): Indicator[] {
+  return rows
+    .map((row) => {
+      const sd = Math.sqrt(pooledVar(row.a_values, row.b_values))
+      const size = sd < 1e-9 ? (Math.abs(row.gap) < 1e-9 ? 0 : Infinity) : Math.abs(row.gap) / sd
+      // a gap that rounds to zero at one decimal isn't noticeable, however steady the nights are
+      const strength: Indicator['strength'] = Math.abs(row.gap) < 0.05 ? 'little' : size >= 0.8 ? 'big' : size >= 0.5 ? 'some' : 'little'
+      return { row, size, better: row.gap > 0 === HIGHER_BETTER.has(row.metric), strength }
+    })
+    .sort((x, y) => y.size - x.size)
 }
 
 // the habit's own record: how often, the longest run, how far off the missed nights were, early vs late

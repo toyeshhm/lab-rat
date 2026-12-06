@@ -1,7 +1,7 @@
 // The habit detail's numbers: run with `node --test tests/` (Node strips the types).
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { effect, record } from '../src/habits.ts'
+import { effect, indicators, record } from '../src/habits.ts'
 import type { Habit } from '../src/habits.ts'
 import { moreNights } from '../src/model.ts'
 import type { Card, Night, Row } from '../src/model.ts'
@@ -49,4 +49,24 @@ test('moreNights names what each side lacks, and nothing when both have enough',
   const row = { needed: 5, n_a: 3, n_b: 4 } as Row
   assert.equal(moreNights(row, 'kept', 'missed'), 'About 2 more kept nights and 1 more missed night')
   assert.equal(moreNights({ needed: 2, n_a: 3, n_b: 3 } as Row, 'kept', 'missed'), null)
+})
+
+test('indicators put the clearest gap first and read better or worse the way the band scores sleep', () => {
+  const row = (metric: string, a: number[], b: number[]) => {
+    const m = (xs: number[]) => xs.reduce((x, y) => x + y, 0) / xs.length
+    return { metric, label: metric, unit: '', a_values: a, b_values: b, gap: m(a) - m(b) } as Row
+  }
+  const inds = indicators([
+    row('deep_sleep_minutes', [100, 110, 120], [101, 111, 119]), // barely apart
+    row('rem_sleep_minutes', [130, 135, 131], [70, 80, 84]), // far apart, more REM on kept nights
+    row('sleep_latency_minutes', [9, 10, 11], [4, 5, 6]), // longer to fall asleep on kept nights
+  ])
+  assert.deepEqual(inds.map((i) => i.row.metric), ['rem_sleep_minutes', 'sleep_latency_minutes', 'deep_sleep_minutes'])
+  assert.deepEqual(inds.map((i) => i.better), [true, false, false])
+  assert.deepEqual(inds.map((i) => i.strength), ['big', 'big', 'little'])
+})
+
+test('a gap that rounds to zero is little even when the nights barely swing', () => {
+  const [ind] = indicators([{ metric: 'sleep_latency_minutes', label: '', unit: 'min', a_values: [1, 1.02], b_values: [1, 1], gap: 0.01 } as Row])
+  assert.equal(ind?.strength, 'little')
 })
