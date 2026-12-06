@@ -49,6 +49,28 @@ def test_night_from_sleep_takes_main_sleep_in_local_time() -> None:
     }
 
 
+def test_night_from_sleep_reads_seconds_as_well_as_milliseconds() -> None:
+    # Open Wearables reports that live sleep timestamps come back in seconds, though the docs say ms
+    main = _session(
+        "2026-12-05T00:10:00-06:00", "2026-12-05T08:00:00-06:00", "2026-12-05T00:30:00-06:00", 70
+    )
+    stamps = ("start_timestamp", "end_timestamp", "sleep_onset")
+    in_seconds = main | {k: int(str(main[k])) // 1000 for k in stamps}
+    night = night_from_sleep(date(2026, 12, 5), {"data": [in_seconds]})
+    assert night is not None
+    assert night.onset_h == 12.5
+
+
+def test_night_from_sleep_falls_back_to_start_without_onset() -> None:
+    main = _session(
+        "2026-12-05T00:10:00-06:00", "2026-12-05T08:00:00-06:00", "2026-12-05T00:30:00-06:00", 70
+    )
+    del main["sleep_onset"]
+    night = night_from_sleep(date(2026, 12, 5), {"data": [main]})
+    assert night is not None
+    assert round(night.onset_h, 2) == 12.17  # 00:10 local, the session's start
+
+
 def test_night_from_sleep_no_data() -> None:
     assert night_from_sleep(date(2026, 12, 5), None) is None  # 204
     assert night_from_sleep(date(2026, 12, 5), {"data": []}) is None
