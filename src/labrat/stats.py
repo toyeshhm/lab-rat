@@ -96,5 +96,10 @@ def verdict(*, q: float, n_a: int, n_b: int, needed: int | None) -> str:
         return "no sign of a difference yet"
     if needed > MAX_USEFUL_NIGHTS:
         return "too noisy to tell yet"
-    more = max(1, max(needed, MIN_NIGHTS_FOR_REAL) - fewest)
+    # the estimate is nights per side, so count what both sides still lack
+    target = max(needed, MIN_NIGHTS_FOR_REAL)
+    more = max(0, target - n_a) + max(0, target - n_b)
+    # 0: enough nights by the estimate, still unclear after correcting for every measure
+    if more == 0 or more > MAX_USEFUL_NIGHTS:
+        return "too noisy to tell yet"
     return f"need {more} more night{'s' if more > 1 else ''}"

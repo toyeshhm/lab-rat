@@ -64,6 +64,7 @@ class Night:
     onset_h: float  # bedtime as hours after noon, so 23:00 and 01:00 compare correctly
     values: dict[str, float]
     live: bool = False  # pulled from the Sensor Bio API after the export
+    steps: int | None = None  # live nights only: that evening's step total from the API
 
 
 @dataclass(frozen=True)
@@ -141,15 +142,17 @@ def find_experiments(
         [n for n in known if n.day in workouts],
         [n for n in known if n.day not in workouts],
     )
-    stepped = [n for n in nights if n.day in steps]
+    # a live night uses the API's full-day total; the export holds a partial count for its last day
+    day_steps = {n.day: n.steps if n.live else steps.get(n.day) for n in nights}
+    stepped = [n for n in nights if day_steps[n.day] is not None]
     if stepped:
-        mid = statistics.median(steps[n.day] for n in stepped)
+        mid = statistics.median(day_steps[n.day] or 0 for n in stepped)
         found += _split(
             "active",
             "Active days",
             "quiet days",
-            [n for n in stepped if steps[n.day] >= mid],
-            [n for n in stepped if steps[n.day] < mid],
+            [n for n in stepped if (day_steps[n.day] or 0) >= mid],
+            [n for n in stepped if (day_steps[n.day] or 0) < mid],
         )
     start, end = break_days
     found += _split(
@@ -321,7 +324,7 @@ def person_timeline(
             "day": n.day.isoformat(),
             "onset_h": round(n.onset_h, 2),
             "values": n.values,
-            "steps": None if n.live else steps.get(n.day),
+            "steps": n.steps if n.live else steps.get(n.day),
             "workout": (n.day in workouts) if known(n) else None,
             "live": n.live,
         }

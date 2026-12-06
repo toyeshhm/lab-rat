@@ -1,0 +1,26 @@
+<!doctype html>
+<!-- Pipeline, 1600x610: Read, Split, Judge, Track. -->
+<html><head><meta charset="utf-8"><link rel="stylesheet" href="lab.css">
+<style>
+  .frame { width: 1600px; height: 610px; }
+  .steps { position: absolute; inset: 16px; display: grid; grid-template-columns: 1fr 56px 1fr 56px 1fr 56px 1fr; align-items: center; padding: 0 48px; }
+  .card { position: relative; height: 440px; background: var(--oxblood); clip-path: var(--notch); padding: 64px 26px 28px; text-align: center; display: flex; flex-direction: column; align-items: center; }
+  .n { position: absolute; top: 18px; left: 18px; width: 48px; height: 48px; display: grid; place-items: center; background: var(--accent); color: var(--ink); font: 600 28px/1 var(--disp); clip-path: polygon(4px 0, calc(100% - 4px) 0, 100% 4px, 100% calc(100% - 4px), calc(100% - 4px) 100%, 4px 100%, 0 calc(100% - 4px), 0 4px); }
+  h2 { font-size: 60px; color: var(--ember); margin-top: 6px; }
+  .bar { width: 120px; height: 8px; margin: 22px 0; background: repeating-linear-gradient(90deg, var(--rust) 0 16px, transparent 16px 24px); }
+  p { font: 400 29px/1.32 var(--body); color: var(--ink); flex: 1; }
+  .tag { margin-top: 14px; }
+  .arrow { justify-self: center; }
+</style></head>
+<body><div class="frame">
+  <div class="sheet"></div>
+  <div class="steps">
+    <div class="card"><span class="n">1</span><h2 class="disp">Read</h2><span class="bar"></span><p>One night per row: bedtime, 7 sleep measures, that day's steps and workouts.</p><span class="tag">Sensor Bio</span></div>
+    <svg class="arrow" width="40" height="40" viewBox="0 0 10 10"><path d="M0 4h6V2h2v2h1v2H8v2H6V6H0z" fill="#ff7a52"/></svg>
+    <div class="card"><span class="n">2</span><h2 class="disp">Split</h2><span class="bar"></span><p>Late against early bedtimes, active against quiet days, and more.</p><span class="tag">experiments.py</span></div>
+    <svg class="arrow" width="40" height="40" viewBox="0 0 10 10"><path d="M0 4h6V2h2v2h1v2H8v2H6V6H0z" fill="#ff7a52"/></svg>
+    <div class="card"><span class="n">3</span><h2 class="disp">Judge</h2><span class="bar"></span><p>Exact shuffles, then a correction across every measure tested.</p><span class="tag">stats.py</span></div>
+    <svg class="arrow" width="40" height="40" viewBox="0 0 10 10"><path d="M0 4h6V2h2v2h1v2H8v2H6V6H0z" fill="#ff7a52"/></svg>
+    <div class="card"><span class="n">4</span><h2 class="disp">Track</h2><span class="bar"></span><p>Habits checked on every night, with a verdict a habit can't inflate.</p><span class="tag">React</span></div>
+  </div>
+</div></body></html>

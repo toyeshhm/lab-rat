@@ -54,6 +54,9 @@ def test_nights_needed_no_spread() -> None:
 def test_verdicts() -> None:
     assert verdict(q=0.01, n_a=4, n_b=5, needed=3) == "likely real"
     assert verdict(q=0.01, n_a=2, n_b=5, needed=3) == "need 1 more night"
-    assert verdict(q=0.30, n_a=3, n_b=5, needed=9) == "need 6 more nights"
+    assert verdict(q=0.30, n_a=3, n_b=5, needed=9) == "need 10 more nights"  # 6 + 4: both sides
+    # the estimate is already met, yet still not clear after correction
+    assert verdict(q=0.30, n_a=5, n_b=6, needed=3) == "too noisy to tell yet"
     assert verdict(q=0.30, n_a=3, n_b=5, needed=None) == "no sign of a difference yet"
     assert verdict(q=0.30, n_a=3, n_b=5, needed=400) == "too noisy to tell yet"
+    assert verdict(q=0.30, n_a=3, n_b=5, needed=40) == "too noisy to tell yet"  # 37 + 35 more

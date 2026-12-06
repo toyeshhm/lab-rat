@@ -1,0 +1,28 @@
+/* Lab Rat's own look, copied from web/src/index.css: void and oxblood, bone ink, ember accent, pixel type. */
+@font-face { font-family: "Pixelify Sans"; src: url("../../../web/public/fonts/pixelify-sans-latin-400-normal.woff2") format("woff2"); font-weight: 400; }
+@font-face { font-family: "Pixelify Sans"; src: url("../../../web/public/fonts/pixelify-sans-latin-600-normal.woff2") format("woff2"); font-weight: 600; }
+/* the app draws digits and signs in Atkinson Bold: Pixelify Sans draws 5 like S */
+@font-face { font-family: "Lab Digits"; src: url("../../../web/public/fonts/atkinson-hyperlegible-latin-700-normal.woff2") format("woff2"); unicode-range: U+0030-0039, U+002B, U+2212; }
+@font-face { font-family: "Atkinson Hyperlegible"; src: url("../../../web/public/fonts/atkinson-hyperlegible-latin-400-normal.woff2") format("woff2"); font-weight: 400; }
+@font-face { font-family: "Atkinson Hyperlegible"; src: url("../../../web/public/fonts/atkinson-hyperlegible-latin-700-normal.woff2") format("woff2"); font-weight: 700; }
+
+:root {
+  --bg: #14050a; --oxblood: #3a0c10; --tile: #2a080c; --rust: #7a1416; --accent: #d8261e;
+  --ember: #ff7a52; --ink: #eadfcf; --paper: #f3ecdb; --needle: #161412; --live: #16d662; --dim: #c9b8a8;
+  --disp: "Lab Digits", "Pixelify Sans", monospace; --body: "Atkinson Hyperlegible", sans-serif;
+  --px: 4px;
+  --notch: polygon(8px 0, calc(100% - 8px) 0, calc(100% - 8px) 8px, 100% 8px, 100% calc(100% - 8px), calc(100% - 8px) calc(100% - 8px), calc(100% - 8px) 100%, 8px 100%, 8px calc(100% - 8px), 0 calc(100% - 8px), 0 8px, 8px 8px);
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { background: var(--bg); color: var(--ink); font-family: var(--body); }
+.frame { position: relative; overflow: hidden; background: var(--bg); }
+/* an oxblood sheet with a faint chart-paper grid, notched pixel corners */
+.sheet { position: absolute; inset: 16px; background-color: var(--tile); clip-path: var(--notch);
+  background-image: linear-gradient(rgba(216, 38, 30, .10) 1px, transparent 1px), linear-gradient(90deg, rgba(216, 38, 30, .10) 1px, transparent 1px);
+  background-size: 24px 24px; }
+.sheet::after { content: ""; position: absolute; inset: 8px; border: var(--px) solid var(--rust); clip-path: var(--notch); pointer-events: none; }
+.disp { font-family: var(--disp); font-weight: 600; line-height: 1; }
+.rat { image-rendering: pixelated; display: block; }
+.chip { display: inline-block; font: 600 26px/1 var(--disp); color: var(--bg); background: var(--ink); padding: 10px 16px; clip-path: polygon(4px 0, calc(100% - 4px) 0, 100% 4px, 100% 100%, 0 100%, 0 4px); }
+.led { display: inline-block; width: 20px; height: 12px; background: var(--live); box-shadow: inset 0 -4px 0 #0e8a3f; }
+.tag { display: inline-block; font: 400 24px/1 var(--disp); color: var(--ink); border: var(--px) solid var(--rust); padding: 10px 14px; background: var(--bg); }

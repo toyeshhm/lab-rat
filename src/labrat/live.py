@@ -1,11 +1,13 @@
 """Pull nights since the export from the Sensor Bio API and re-judge one person's cards.
 
 The export stops on its last wake date. Each night after that comes from GET /v1/sleep, joins the
-person's nights, and the cards are recomputed with the same statistics. Live nights carry no
-workout or step data, so they never count as rest days or quiet days.
+person's nights, and the cards are recomputed with the same statistics. Each live night also gets
+that wake day's recovery score (GET /v1/scores) and that evening's steps (GET /v1/step/details).
+Live nights carry no workout data, so they never count as rest days.
 """
 
 import json
+from dataclasses import replace
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from typing import TypedDict
@@ -84,7 +86,6 @@ def night_from_sleep(wake: date, payload: object) -> Night | None:
         "sleep_latency_minutes": main.get("fall_asleep_mins"),
         "sleep_resting_heart_rate_bpm": bio.get("resting_bpm"),
         "sleep_avg_hrv_rmssd_ms": bio.get("hrv"),
-        # daily_recovery_score lives on /v1/scores, whose shape the docs don't give; left out.
     }
     values = {k: v for k, raw_v in raw.items() if (v := _num(raw_v)) is not None}
     return Night(
@@ -104,14 +105,43 @@ def refresh(private: Private, label: str, today: date | None = None) -> Refresh:
     user = private["users"][label]
     end = date.fromisoformat(private["export_end"])
     today = today or datetime.now(LOCAL).date()
-    wakes = [end + timedelta(days=i) for i in range(1, min((today - end).days, MAX_DAYS) + 1)]
+    # the latest MAX_DAYS wake dates since the export, so a late refresh still reaches today
+    first = max(end + timedelta(days=1), today - timedelta(days=MAX_DAYS - 1))
+    wakes = [first + timedelta(days=i) for i in range((today - first).days + 1)]
+    live: list[Night] = []
     with sensorbio.client() as c:
-        fetched = [
-            (d, sensorbio.get_json(c, "/v1/sleep", {"user_id": user, "date": d.isoformat()}))
-            for d in wakes
-        ]
-    live = [n for d, payload in fetched if (n := night_from_sleep(d, payload))]
+        for d in wakes:
+            ask = {"user_id": user, "date": d.isoformat()}
+            night = night_from_sleep(d, sensorbio.get_json(c, "/v1/sleep", ask))
+            if night is None:
+                continue
+            recovery = _recovery(sensorbio.get_json(c, "/v1/scores", ask))
+            values = night.values | ({} if recovery is None else {"daily_recovery_score": recovery})
+            evening = {"user_id": user, "date": night.day.isoformat(), "granularity": "day"}
+            steps = _steps(sensorbio.get_json(c, "/v1/step/details", evening))
+            live.append(replace(night, values=values, steps=steps))
     return rejudge(private, label, live, [d.isoformat() for d in wakes])
+
+
+def _recovery(payload: object) -> float | None:
+    """That wake day's recovery score, unless Sensor Bio is still processing it."""
+    rec = payload.get("recovery") if isinstance(payload, dict) else None
+    if not isinstance(rec, dict) or rec.get("processing"):
+        return None
+    return _num(rec.get("value"))
+
+
+def _steps(payload: object) -> int | None:
+    """The day's step total from a granularity=day step-details response."""
+    metrics = payload.get("metrics") if isinstance(payload, dict) else None
+    for m in metrics if isinstance(metrics, list) else []:
+        if (
+            isinstance(m, dict)
+            and m.get("name") == "Steps"
+            and (v := _num(m.get("value"))) is not None
+        ):
+            return int(v)
+    return None
 
 
 def rejudge(private: Private, label: str, live: list[Night], fetched: list[str]) -> Refresh:

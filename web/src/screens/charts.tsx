@@ -1,6 +1,7 @@
 import { MEASURES, clock, formatValue, hit, nightName, value } from '../habits'
 import type { Habit } from '../habits'
 import type { Night } from '../model'
+import { PHONE } from '../art/lab'
 
 const day = (iso: string) => new Date(`${iso}T12:00:00`).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
 const weekday = (iso: string) => new Date(`${iso}T12:00:00`).toLocaleDateString('en-US', { weekday: 'narrow' })
@@ -44,7 +45,9 @@ export function MeasureChart({ nights, habit }: { nights: Night[]; habit: Habit 
   if (info.rule === 'done') return null // a yes/no habit is fully shown by its dots
   const pts = nights.map((n, i) => ({ n, i, v: value(n, m) })).filter((p): p is { n: Night; i: number; v: number } => p.v !== null)
   if (pts.length === 0) return <p className="fine">No nights with this measure yet.</p>
-  const W = 720, H = 200, L = 56, R = 96, T = 16, B = 32
+  // a narrower drawing on phones, so the labels stay readable instead of shrinking with the svg
+  const phone = matchMedia(PHONE).matches
+  const W = phone ? 360 : 720, H = phone ? 220 : 200, L = phone ? 50 : 56, R = phone ? 90 : 96, T = 16, B = 32
   const vs = [...pts.map((p) => p.v), habit.target]
   let lo = Math.min(...vs), hi = Math.max(...vs)
   const pad = (hi - lo || 1) * 0.15
@@ -70,7 +73,7 @@ export function MeasureChart({ nights, habit }: { nights: Night[]; habit: Habit 
           </g>
         )
       })}
-      {nights.map((n, i) => (i % Math.ceil(nights.length / 7) === 0 || i === nights.length - 1) && <text key={n.day} x={x(i)} y={H - 8} className="tick" textAnchor="middle">{day(n.day)}</text>)}
+      {nights.map((n, i) => (i % Math.ceil(nights.length / (phone ? 3 : 7)) === 0 || i === nights.length - 1) && <text key={n.day} x={x(i)} y={H - 8} className="tick" textAnchor="middle">{day(n.day)}</text>)}
     </svg>
   )
 }

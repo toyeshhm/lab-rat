@@ -1,0 +1,59 @@
+<!doctype html>
+<!-- Architecture, 1600x960: Sensor Bio -> the demo laptop -> the browser; the hosted copy gets results.json only. -->
+<html><head><meta charset="utf-8"><link rel="stylesheet" href="lab.css">
+<style>
+  .frame { width: 1600px; height: 960px; }
+  .box { position: absolute; background: var(--oxblood); clip-path: var(--notch); padding: 26px 30px; text-align: center; }
+  .box h2 { font-size: 50px; color: var(--ember); }
+  .box h3 { font: 400 22px/1 var(--disp); letter-spacing: 3px; text-transform: uppercase; color: var(--dim); margin-bottom: 14px; }
+  .box p { font: 400 26px/1.32 var(--body); color: var(--ink); margin-top: 14px; }
+  .box p i { color: var(--dim); }
+  .tags { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; margin-top: 18px; }
+  .tags .tag { font-size: 22px; padding: 8px 12px; }
+  .lbl { position: absolute; font: 400 22px/1 var(--disp); letter-spacing: 3px; text-transform: uppercase; color: var(--ink); background: var(--tile); padding: 4px 10px; }
+  svg.wires { position: absolute; inset: 0; }
+  .live { color: var(--live); }
+</style></head>
+<body><div class="frame">
+  <div class="sheet"></div>
+  <svg class="wires" width="1600" height="960" viewBox="0 0 1600 960" aria-hidden="true">
+    <g stroke="#ff7a52" stroke-width="6" fill="none" stroke-linecap="square">
+      <path d="M400 268 V340"/><path d="M1180 268 V340"/>
+      <path d="M800 586 V660"/>
+      <path d="M1330 586 V660"/>
+    </g>
+    <g fill="#ff7a52">
+      <path d="M388 330 h24 l-12 16 z"/><path d="M1168 330 h24 l-12 16 z"/>
+      <path d="M788 650 h24 l-12 16 z"/>
+      <path d="M1318 650 h24 l-12 16 z"/>
+    </g>
+  </svg>
+
+  <div class="box" style="left:80px; top:64px; width:640px; height:204px">
+    <h3>Sensor Bio, once</h3><h2 class="disp">Dashboard export</h2>
+    <div class="tags"><span class="tag">sleep_and_scores</span><span class="tag">activity</span><span class="tag">workouts</span></div>
+  </div>
+  <div class="box" style="left:860px; top:64px; width:640px; height:204px">
+    <h3>Sensor Bio, on stage</h3><h2 class="disp">REST API, live</h2>
+    <div class="tags"><span class="tag">/v1/sleep</span><span class="tag">/v1/scores</span><span class="tag">/v1/step/details</span></div>
+  </div>
+  <span class="lbl" style="left:418px; top:290px">prep.py</span>
+  <span class="lbl" style="left:1198px; top:290px">httpx, HTTP/2</span>
+
+  <div class="box" style="left:80px; top:346px; width:1420px; height:240px">
+    <h3>The demo laptop</h3><h2 class="disp">FastAPI + the statistics</h2>
+    <div class="tags"><span class="tag">experiments.py</span><span class="tag">stats.py</span><span class="tag">live.py</span><span class="tag">results.json: P01 to P19</span></div>
+    <p>The API key, the raw export and the label-to-ID file stay here. <i>None of them is served.</i></p>
+  </div>
+  <span class="lbl" style="left:820px; top:606px">/api/results · /api/live/refresh</span>
+  <span class="lbl" style="left:1348px; top:606px">deploy.sh</span>
+
+  <div class="box" style="left:80px; top:666px; width:980px; height:210px">
+    <h3>Your browser</h3><h2 class="disp">React 19 dashboard</h2>
+    <p>Findings, habits, progress. Habits stay in this browser.</p>
+  </div>
+  <div class="box" style="left:1160px; top:666px; width:340px; height:210px">
+    <h3>Hosted</h3><h2 class="disp">Vercel</h2>
+    <p>results.json only. No live pull.</p>
+  </div>
+</div></body></html>
