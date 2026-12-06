@@ -2,16 +2,14 @@ import { useEffect, useState } from 'react'
 import { PixelRat } from '../art/PixelRat'
 import { MEASURES, effect, formatValue, indicators, load, nightName, progress, record, save, targetText, value } from '../habits'
 import type { Habit, Measure } from '../habits'
-import { MINUS, fmt } from '../model'
 import type { Night, Person, Refresh, RoomRow } from '../model'
 import { MeasureChart, NightDots, Sparkline } from './charts'
-import { Findings, MeasuresTable, Strip } from './Findings'
+import { Findings, MeasuresTable } from './Findings'
+import { HabitCompare } from './HabitCompare'
 import { HabitEditor } from './HabitEditor'
 
 // what the band measured, in the order people read a sleep report
 const TILES: Measure[] = ['sleep_score', 'rem_sleep_minutes', 'deep_sleep_minutes', 'bedtime', 'sleep_resting_heart_rate_bpm', 'sleep_avg_hrv_rmssd_ms', 'daily_recovery_score', 'steps']
-// small numbers keep one decimal so a half-minute gap doesn't read as 0
-const num = (v: number): string => (Math.abs(v) < 10 ? fmt(v, 1) : String(Math.round(v)))
 const TILE_LABEL: Partial<Record<Measure, string>> = { bedtime: 'Bedtime', steps: 'Steps that day' }
 
 function vsAverage(m: Measure, nights: Night[], last: Night): string {
@@ -110,7 +108,7 @@ export function Dashboard({ person, people, room, onSwitch, onSynced }: {
           <ul className="habits">
             {habits.map((h) => {
               const pr = progress(nights, h), rec = record(nights, h), rows = effect(nights, h, person.cards), isOpen = open === h.id
-              const inds = indicators(rows), shown = inds.filter((i) => i.strength !== 'little'), little = inds.filter((i) => i.strength === 'little'), top = inds[0]
+              const inds = indicators(rows)
               return (
                 <li key={h.id} className={isOpen ? 'habit open' : 'habit'}>
                   <div className="habit-row">
@@ -128,22 +126,7 @@ export function Dashboard({ person, people, room, onSwitch, onSynced }: {
                   {isOpen && (
                     <div className="habit-detail" id={`d-${h.id}`}>
                       {inds.length > 0 ? (
-                        <>
-                          <h4 className="ind-h">On nights you kept it, compared with nights you didn't</h4>
-                          {shown.length > 0
-                            ? <ul className="inds">{shown.map((i) => (
-                                <li key={i.row.metric} className={`ind ${i.better ? 'better' : 'worse'}`}>
-                                  <p className="ind-tag">{i.better ? 'Better' : 'Worse'}</p>
-                                  <h5>{i.row.label}</h5>
-                                  <p className="ind-gap">{i.row.gap < 0 ? MINUS : '+'}{num(Math.abs(i.row.gap))} {i.row.unit}</p>
-                                  <p className="ind-vs">{num(i.row.a_mean)} vs {num(i.row.b_mean)} {i.row.unit} · {i.strength === 'big' ? 'big gap' : 'some gap'}</p>
-                                  <p className="ind-sure">How sure: <span className="chip">{i.row.verdict}</span></p>
-                                </li>
-                              ))}</ul>
-                            : <p className="says">No measure stands out yet between kept and missed nights.</p>}
-                          {little.length > 0 && <p className="fine">Little or no gap: {little.map((i) => i.row.label).join(', ')}.</p>}
-                          <p className="fine">Better and worse follow how the band scores sleep. Differences, not causes.</p>
-                        </>
+                        <HabitCompare inds={inds} />
                       ) : (
                         <p className="says">{MEASURES[h.measure].rule === 'done' || ['bedtime', 'steps'].includes(h.measure)
                           ? 'Lab Rat needs at least two kept and two missed nights before it can compare your sleep.'
@@ -152,7 +135,6 @@ export function Dashboard({ person, people, room, onSwitch, onSynced }: {
                       <details>
                         <summary>More detail</summary>
                         <MeasureChart nights={nights} habit={h} />
-                        {top && <><p className="fine">{top.row.label[0]?.toUpperCase()}{top.row.label.slice(1)}, one dot per night:</p><Strip row={top.row} a="kept" b="missed" /></>}
                         <ul className="record">
                           <li>Kept on <b>{rec.hits} of {rec.known}</b> nights with data{rec.known ? ` (${Math.round((100 * rec.hits) / rec.known)}%)` : ''}, longest run <b>{rec.best}</b></li>
                           {rec.missBy && <li>{rec.missBy[0]?.toUpperCase()}{rec.missBy.slice(1)}</li>}

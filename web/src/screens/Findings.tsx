@@ -32,11 +32,13 @@ export function Strip({ row, a, b }: { row: Row; a: string; b: string }) {
   let lo = Math.min(...all), hi = Math.max(...all)
   if (hi - lo < 1e-9) { lo -= 1; hi += 1 }
   const x = (v: number) => L + ((v - lo) / (hi - lo)) * (W - L - R)
+  // nights that land on the same spot step up and down so none hides another
+  const stack = (vals: number[], i: number) => { const d = vals.slice(0, i).filter((u) => Math.abs(x(u) - x(vals[i] ?? 0)) < 7).length; return d ? (d % 2 ? -1 : 1) * Math.min(Math.ceil(d / 2), 2) * 6 : 0 } // at most 12 px, so no dot leaves the strip
   const side = (vals: number[], live: boolean[], y: number, avg: number, word: string) => (
     <g>
       <text x={0} y={y + 5} className="tick">{word}</text>
       <line x1={L} x2={W - R} y1={y} y2={y} className="grid" />
-      {vals.map((v, i) => <circle key={i} cx={x(v)} cy={y} r="7" className={live[i] ? 'pt live' : 'pt'}><title>{`${word} night: ${Math.round(v)} ${row.unit}${live[i] ? ' (pulled live)' : ''}`}</title></circle>)}
+      {vals.map((v, i) => <circle key={i} cx={x(v)} cy={y + stack(vals, i)} r="7" className={live[i] ? 'pt live' : 'pt'}><title>{`${word} night: ${Math.round(v)} ${row.unit}${live[i] ? ' (pulled live)' : ''}`}</title></circle>)}
       <line x1={x(avg)} x2={x(avg)} y1={y - 14} y2={y + 14} className="avg" />
     </g>
   )
