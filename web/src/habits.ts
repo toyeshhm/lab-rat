@@ -114,12 +114,14 @@ export function nightsNeeded(a: number[], b: number[]): number | null {
   if (pooled < 1e-9) return 2
   return Math.max(2, Math.ceil((2 * (1.959964 + 0.841621) ** 2 * pooled) / gap ** 2))
 }
-export function verdictFor(p: number, a: number[], b: number[]): string {
+// the same rules as the backend's stats.verdict; alpha is lowered when the measure was picked from several
+export function verdictFor(p: number, a: number[], b: number[], alpha = 0.05): string {
   const fewest = Math.min(a.length, b.length), needed = nightsNeeded(a, b)
-  if (p < 0.05 && fewest >= 3) return 'likely real'
+  if (p < alpha && fewest >= 3) return 'likely real'
   if (needed === null) return 'no sign of a difference yet'
   if (needed > 60) return 'too noisy to tell yet'
-  const more = Math.max(1, Math.max(needed, 3) - fewest)
+  const target = Math.max(needed, 3), more = Math.max(0, target - a.length) + Math.max(0, target - b.length)
+  if (more === 0 || more > 60) return 'too noisy to tell yet'
   return `need ${more} more night${more > 1 ? 's' : ''}`
 }
 
@@ -141,8 +143,11 @@ export function effect(nights: Night[], h: Habit, cards: Card[]): Effect {
     ;(k ? a : b).push(s)
   }
   if (a.length < 2 || b.length < 2) return null
-  const p = permutationP(a, b)
-  return { metric, label, unit, hitMean: mean(a), missMean: mean(b), nHit: a.length, nMiss: b.length, p, verdict: verdictFor(p, a, b) }
+  // the lead measure was picked from every test on this person's cards, the same family the backend corrects
+  // for with BH; Bonferroni over that family keeps a habit from calling "likely real" what its card doesn't
+  const tests = cards.reduce((n, c) => n + c.rows.length, 0)
+  const p = permutationP(a, b), alpha = 0.05 / (row ? Math.max(1, tests) : 1)
+  return { metric, label, unit, hitMean: mean(a), missMean: mean(b), nHit: a.length, nMiss: b.length, p, verdict: verdictFor(p, a, b, alpha) }
 }
 
 // --- suggestions from the experiments Lab Rat already found in this person's data

@@ -104,7 +104,9 @@ def refresh(private: Private, label: str, today: date | None = None) -> Refresh:
     user = private["users"][label]
     end = date.fromisoformat(private["export_end"])
     today = today or datetime.now(LOCAL).date()
-    wakes = [end + timedelta(days=i) for i in range(1, min((today - end).days, MAX_DAYS) + 1)]
+    # the latest MAX_DAYS wake dates since the export, so a late refresh still reaches today
+    first = max(end + timedelta(days=1), today - timedelta(days=MAX_DAYS - 1))
+    wakes = [first + timedelta(days=i) for i in range((today - first).days + 1)]
     with sensorbio.client() as c:
         fetched = [
             (d, sensorbio.get_json(c, "/v1/sleep", {"user_id": user, "date": d.isoformat()}))

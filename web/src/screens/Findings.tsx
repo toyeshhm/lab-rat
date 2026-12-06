@@ -3,13 +3,17 @@ import type { Habit } from '../habits'
 import { ordered, sideWord, signed } from '../model'
 import type { Card, Person, Row, RoomRow } from '../model'
 
-// what a verdict means, in a sentence a first-time visitor can read
-function explain(verdict: string, fewer: string, key: string): string {
-  if (key === 'break' && verdict !== 'likely real') return "The break is over, so this one can't collect more nights. Read it as a hint, not an answer."
-  if (verdict === 'likely real') return 'Unlikely to be chance: it held up in a test that shuffles your nights.'
-  const need = /^need (\d+) more night/.exec(verdict)
-  if (need?.[1] !== undefined) return `${need[1]} more ${fewer} night${need[1] === '1' ? '' : 's'} and Lab Rat can tell whether it's real.`
-  if (verdict.startsWith('too noisy')) return 'Your nights swing too much to tell with this many. Keep wearing the band.'
+// what a verdict means, in a sentence a first-time visitor can read; "need" names the nights each side lacks
+function explain(c: Card, a: string, b: string): string {
+  const row = c.rows[0]
+  if (c.key === 'break' && c.verdict !== 'likely real') return "The break is over, so this one can't collect more nights. Read it as a hint, not an answer."
+  if (c.verdict === 'likely real') return 'Unlikely to be chance: it held up in a test that shuffles your nights.'
+  if (c.verdict.startsWith('need') && row?.needed != null) {
+    const target = Math.max(row.needed, 3), more = (n: number, word: string) => (target > n ? [`${target - n} more ${word}`] : [])
+    const parts = [...more(row.n_a, a), ...more(row.n_b, b)]
+    return `About ${parts.join(' and ')} night${target - Math.min(row.n_a, row.n_b) === 1 && parts.length === 1 ? '' : 's'} and Lab Rat can tell whether it's real.`
+  }
+  if (c.verdict.startsWith('too noisy')) return 'Your nights swing too much to tell with this many. Keep wearing the band.'
   return 'No difference so far.'
 }
 
@@ -58,7 +62,7 @@ export function Findings({ person, room, habits, onTrack }: { person: Person; ro
             <h3>{c.headline}</h3>
             {row && <p className="fine">{c.a_label} ({row.n_a} nights) against {c.b_label} ({row.n_b}): {row.label} averaged {Math.round(row.a_mean)} vs {Math.round(row.b_mean)} {row.unit}.</p>}
             {row && <Strip row={row} a={a} b={b} />}
-            <p className="verdict"><span className="chip">{c.verdict}</span> {explain(c.verdict, row && row.n_a <= row.n_b ? a : b, c.key)}</p>
+            <p className="verdict"><span className="chip">{c.verdict}</span> {explain(c, a, b)}</p>
             {room1 && <p className="fine room">{room1}</p>}
             <details>
               <summary>All {c.rows.length} measures</summary>

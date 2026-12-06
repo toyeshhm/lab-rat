@@ -26,18 +26,16 @@ def test_results_served(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None
     assert http.get("/api/results").json() == {"people": [{"label": "P01"}], "room": []}
 
 
-def test_live_sleep_rejects_bad_user_id() -> None:
-    assert http.get("/api/live/sleep/bad%20id?day=2026-12-01").status_code == 422
+def test_no_route_hands_out_user_ids_or_raw_sleep() -> None:
+    """The browser only ever names people by label; the old debug proxies are gone."""
+    paths = {getattr(r, "path", "") for r in api.app.routes}
+    assert not {p for p in paths if "users" in p or "sleep" in p}
 
 
-def test_live_without_key_is_503(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.delenv("SENSORBIO_API_KEY", raising=False)
-    assert http.get("/api/live/users").status_code == 503
-
-
-def test_live_bad_key_passes_401_through(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_live_bad_key_passes_401_through(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    monkeypatch.setattr(api, "PRIVATE", _private(tmp_path))
     monkeypatch.setenv("SENSORBIO_API_KEY", "not-a-real-key")
-    assert http.get("/api/live/users").status_code == 401
+    assert http.get("/api/live/refresh/P01").status_code == 401
 
 
 def test_refresh_needs_prep(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:

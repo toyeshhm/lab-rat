@@ -35,7 +35,7 @@ export function Landing({ onLogIn }: { onLogIn: () => void }) {
         <section className="hero paper-sheet" aria-labelledby="hero-h">
           <canvas ref={chartC} aria-hidden="true" />
           <div className="hero-say">
-            <h1 id="hero-h">Find out what actually changes your sleep.</h1>
+            <h1 id="hero-h">Find out what goes with your best sleep.</h1>
             <p>Lab Rat reads the nights your Sensor Bio band already measured. Pick a habit and it checks every night for you, then tells you honestly whether it goes with better sleep, or how many more nights it needs to know.</p>
             <div className="cta">
               <button className="btn" type="button" onClick={onLogIn}>Log in</button>

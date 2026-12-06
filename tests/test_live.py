@@ -1,11 +1,13 @@
 """Live tie-in. Parsing uses payloads shaped exactly like the documented GET /v1/sleep response."""
 
+import contextlib
 import os
 from datetime import UTC, date, datetime
 from pathlib import Path
 
 import pytest
 
+from labrat import live, sensorbio
 from labrat.experiments import Night, find_experiments
 from labrat.live import Private, load_private, night_from_sleep, refresh, rejudge
 
@@ -148,3 +150,19 @@ def test_refresh_against_real_api() -> None:
     label = next(iter(private["users"]))
     result = refresh(private, label)
     assert result["nights"] >= result["new_nights"] >= 0
+
+
+def test_refresh_asks_for_the_latest_days(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Three weeks after the export, a refresh still reaches today instead of the first 14 days."""
+    asked: list[str] = []
+    monkeypatch.setattr(sensorbio, "client", contextlib.nullcontext)
+    monkeypatch.setattr(sensorbio, "get_json", lambda _c, _p, params: asked.append(params["date"]))
+    monkeypatch.setattr(live, "rejudge", lambda *_a: None)
+    private: Private = {
+        "daily": "x",
+        "export_end": "2026-12-04",
+        "break_days": ["2026-11-25", "2026-11-29"],
+        "users": {"P01": "u1"},
+    }
+    refresh(private, "P01", today=date(2026, 12, 25))
+    assert (asked[0], asked[-1], len(asked)) == ("2026-12-12", "2026-12-25", 14)

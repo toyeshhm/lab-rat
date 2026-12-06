@@ -14,6 +14,7 @@ export type Row = {
   a_live: boolean[]
   b_live: boolean[]
   p: number
+  needed: number | null
   q: number
   verdict: string
 }
