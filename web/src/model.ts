@@ -18,13 +18,17 @@ export type Row = {
   verdict: string
 }
 export type Card = { key: string; a_label: string; b_label: string; headline: string; verdict: string; rows: Row[] }
-export type Person = { label: string; nights: number; cards: Card[] }
+// one night as the band measured it; the day is the evening it started
+export type Night = {
+  day: string; onset_h: number; values: Partial<Record<string, number>>; steps: number | null; workout: boolean | null; live: boolean
+}
+export type Person = { label: string; nights: number; cards: Card[]; timeline: Night[] }
 export type RoomRow = {
   key: string; a_label: string; label: string; headline: string; gap: number; people: number; same_direction: number; verdict: string
 }
 export type Results = { people: Person[]; room: RoomRow[] }
 // GET /api/live/refresh/{label}: the same cards, re-judged with nights pulled live from Sensor Bio.
-export type Refresh = { label: string; fetched: string[]; new_nights: number; nights: number; cards: Card[] }
+export type Refresh = { label: string; fetched: string[]; new_nights: number; nights: number; cards: Card[]; timeline: Night[] }
 
 export const MINUS = '−'
 
