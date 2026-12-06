@@ -75,7 +75,8 @@ export function stage(canvas: HTMLCanvasElement, px: number) {
 // the page clock: stepped to FPS, frozen at ?t=, or one still frame. Returns a stop function.
 export function run(draw: (t: number) => void): () => void {
   if (FROZEN !== null) { draw(FROZEN / 1000); return () => undefined }
-  if (STILL) { draw(2.5); return () => undefined }
+  // reduced motion: the same frame, redrawn slowly so state changes (a pull landing) still show
+  if (STILL) { draw(2.5); const id = setInterval(() => draw(2.5), 500); return () => clearInterval(id) }
   const t0 = performance.now()
   let last = -1, id = 0
   const tick = (now: number) => {

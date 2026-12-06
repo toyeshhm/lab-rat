@@ -194,6 +194,9 @@ def person_cards(experiments: list[Experiment]) -> list[Card]:
                         # every night's value, export nights first: the app draws one per night
                         "a_values": [round(v, 1) for v in a],
                         "b_values": [round(v, 1) for v in b],
+                        # which of those nights came live from Sensor Bio after the export
+                        "a_live": [n.live for n in exp.a if metric in n.values],
+                        "b_live": [n.live for n in exp.b if metric in n.values],
                         "p": stats.permutation_p(a, b),
                         "needed": stats.nights_needed(a, b),
                     },
