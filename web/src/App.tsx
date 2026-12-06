@@ -34,7 +34,7 @@ export default function App() {
   }, [])
 
   const logIn = () => { location.hash = '#/app' }
-  if (route.name === 'landing') return <Landing onLogIn={logIn} />
+  if (route.name === 'landing') return <Landing onLogIn={logIn} results={results} />
   if (error) return <p className="loading" role="alert">Couldn't load your nights: {error}</p>
   if (!results) return <p className="loading" role="status">Opening your dashboard…</p>
 
