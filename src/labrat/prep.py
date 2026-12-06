@@ -11,7 +11,7 @@ import json
 from datetime import date
 from pathlib import Path
 
-from labrat.experiments import build_results
+from labrat.experiments import build_results, export_end, labels
 
 
 def parse_break(text: str) -> tuple[date, date]:
@@ -31,6 +31,19 @@ def main() -> None:
     results = build_results(args.daily, args.break_days)
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text(json.dumps(results, indent=1))
+    private = (
+        args.out.parent / "private.json"
+    )  # label -> user ID for live refresh; gitignored, never served
+    private.write_text(
+        json.dumps(
+            {
+                "daily": str(args.daily.resolve()),
+                "export_end": export_end(args.daily).isoformat(),
+                "break_days": [d.isoformat() for d in args.break_days],
+                "users": labels(args.daily),
+            }
+        )
+    )
     cards = sum(len(p["cards"]) for p in results["people"])
     print(f"wrote {cards} cards for {len(results['people'])} people to {args.out}")  # noqa: T201
 

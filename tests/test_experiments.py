@@ -74,6 +74,13 @@ def test_build_results_end_to_end(tmp_path: Path) -> None:
     deep = next(r for r in workout["rows"] if r["metric"] == "deep_sleep_minutes")
     assert deep["gap"] == 40.0
     assert deep["n_a"] == 3
+    assert (deep["a_values"], deep["b_values"]) == ([90.0, 95.0, 92.0], [50.0, 55.0, 52.0])
+    assert deep["a_live"] == [False, False, False]
     assert workout["headline"].startswith("Workout days: +40 min deep sleep")
+    assert [n["day"] for n in p01["timeline"][:2]] == ["2026-11-20", "2026-11-21"]
+    assert [n["workout"] for n in p01["timeline"]] == [True, True, True, False, False, False]
+    assert p01["timeline"][0]["values"]["deep_sleep_minutes"] == 90.0
+    assert p01["timeline"][0]["steps"] is None  # no activity file
     assert p02["cards"] == []  # two nights can't be split into two groups of two
+
     assert results["room"] == []  # needs at least four people

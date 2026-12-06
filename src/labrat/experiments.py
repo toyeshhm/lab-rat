@@ -37,10 +37,20 @@ class Card(TypedDict):
     rows: list[dict[str, object]]
 
 
+class TimelineNight(TypedDict):
+    day: str  # the evening the night started
+    onset_h: float  # bedtime as hours after noon
+    values: dict[str, float]
+    steps: int | None  # that day's steps; None when the band has no activity for it
+    workout: bool | None  # None when workouts aren't known for that day (live nights)
+    live: bool
+
+
 class PersonResult(TypedDict):
     label: str
     nights: int
     cards: list[Card]
+    timeline: list[TimelineNight]
 
 
 class Results(TypedDict):
@@ -53,6 +63,7 @@ class Night:
     day: date  # the evening the night started
     onset_h: float  # bedtime as hours after noon, so 23:00 and 01:00 compare correctly
     values: dict[str, float]
+    live: bool = False  # pulled from the Sensor Bio API after the export
 
 
 @dataclass(frozen=True)
@@ -115,14 +126,20 @@ def _split(
 
 
 def find_experiments(
-    nights: list[Night], workouts: set[date], steps: dict[date, int], break_days: tuple[date, date]
+    nights: list[Night],
+    workouts: set[date],
+    steps: dict[date, int],
+    break_days: tuple[date, date],
+    known_until: date | None = None,
 ) -> list[Experiment]:
+    """`known_until`: last day with workout data; later nights can't count as rest days."""
+    known = [n for n in nights if known_until is None or n.day <= known_until]
     found = _split(
         "workout",
         "Workout days",
         "rest days",
-        [n for n in nights if n.day in workouts],
-        [n for n in nights if n.day not in workouts],
+        [n for n in known if n.day in workouts],
+        [n for n in known if n.day not in workouts],
     )
     stepped = [n for n in nights if n.day in steps]
     if stepped:
@@ -184,6 +201,12 @@ def person_cards(experiments: list[Experiment]) -> list[Card]:
                         "gap": round(statistics.fmean(a) - statistics.fmean(b), 1),
                         "n_a": len(a),
                         "n_b": len(b),
+                        # every night's value, export nights first: the app draws one per night
+                        "a_values": [round(v, 1) for v in a],
+                        "b_values": [round(v, 1) for v in b],
+                        # which of those nights came live from Sensor Bio after the export
+                        "a_live": [n.live for n in exp.a if metric in n.values],
+                        "b_live": [n.live for n in exp.b if metric in n.values],
                         "p": stats.permutation_p(a, b),
                         "needed": stats.nights_needed(a, b),
                     },
@@ -257,18 +280,73 @@ def room_cards(everyone: list[list[Experiment]]) -> list[dict[str, object]]:
     return sorted(rows, key=lambda r: (float(str(r["q"])), float(str(r["p"]))))
 
 
+def labels(daily: Path) -> dict[str, str]:
+    """P01, P02... to user ID. Private: only the backend reads this, never the browser."""
+    files = sorted((daily / "sleep_and_scores").glob("*.csv"))
+    return {f"P{i:02d}": f.stem for i, f in enumerate(files, start=1)}
+
+
+def person_experiments(
+    daily: Path,
+    user: str,
+    break_days: tuple[date, date],
+    extra: list[Night] | None = None,
+    known_until: date | None = None,
+) -> tuple[list[Night], list[Experiment]]:
+    nights = load_nights(daily / "sleep_and_scores" / f"{user}.csv")
+    seen = {n.day for n in nights}
+    nights += [n for n in extra or [] if n.day not in seen]  # the export wins on overlap
+    exps = find_experiments(
+        nights,
+        workout_days(daily / "workouts" / f"{user}.csv"),
+        steps_by_day(daily / "activity" / f"{user}.csv"),
+        break_days,
+        known_until,
+    )
+    return nights, exps
+
+
+def person_timeline(
+    daily: Path, user: str, nights: list[Night], known_until: date | None = None
+) -> list[TimelineNight]:
+    """Every night in date order with that day's steps and workout: what habits are checked on."""
+    workouts = workout_days(daily / "workouts" / f"{user}.csv")
+    steps = steps_by_day(daily / "activity" / f"{user}.csv")
+
+    def known(n: Night) -> bool:
+        return not n.live and (known_until is None or n.day <= known_until)
+
+    return [
+        {
+            "day": n.day.isoformat(),
+            "onset_h": round(n.onset_h, 2),
+            "values": n.values,
+            "steps": None if n.live else steps.get(n.day),
+            "workout": (n.day in workouts) if known(n) else None,
+            "live": n.live,
+        }
+        for n in sorted(nights, key=lambda n: n.day)
+    ]
+
+
 def build_results(daily: Path, break_days: tuple[date, date]) -> Results:
     people: list[PersonResult] = []
     everyone: list[list[Experiment]] = []
-    for i, sleep_file in enumerate(sorted((daily / "sleep_and_scores").glob("*.csv")), start=1):
-        user = sleep_file.stem
-        nights = load_nights(sleep_file)
-        exps = find_experiments(
-            nights,
-            workout_days(daily / "workouts" / f"{user}.csv"),
-            steps_by_day(daily / "activity" / f"{user}.csv"),
-            break_days,
-        )
+    for label, user in labels(daily).items():
+        nights, exps = person_experiments(daily, user, break_days)
         everyone.append(exps)
-        people.append({"label": f"P{i:02d}", "nights": len(nights), "cards": person_cards(exps)})
+        people.append(
+            {
+                "label": label,
+                "nights": len(nights),
+                "cards": person_cards(exps),
+                "timeline": person_timeline(daily, user, nights),
+            }
+        )
     return {"people": people, "room": room_cards(everyone)}
+
+
+def export_end(daily: Path) -> date:
+    """The last day the export has activity for: the evening of its last wake date."""
+    days = [n.day for f in (daily / "sleep_and_scores").glob("*.csv") for n in load_nights(f)]
+    return max(days) + timedelta(days=1)
