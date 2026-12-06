@@ -9,6 +9,8 @@ import type { Card, Night, Row } from '../src/model.ts'
 const night = (day: string, steps: number | null, rem?: number, live = false): Night => ({
   day, onset_h: 12, values: rem === undefined ? {} : { rem_sleep_minutes: rem }, steps, workout: false, live,
 })
+// a night with any measures, for the habit-mapping tests
+const with_ = (day: string, steps: number | null, values: Record<string, number>): Night => ({ day, onset_h: 12, values, steps, workout: false, live: false })
 const steps: Habit = { id: 'h1', name: 'Active day', measure: 'steps', target: 8000 }
 
 test('record counts kept nights, the longest run, the shortfall and both halves', () => {
@@ -28,21 +30,49 @@ test('record has no halves under four nights and no shortfall for a workout habi
 })
 
 test('effect leads with the finding card measure and keeps each night on its side', () => {
-  const card: Card = { key: 'active', a_label: 'Active days', b_label: 'Quiet days', headline: '', verdict: '', rows: [{ metric: 'rem_sleep_minutes' } as Row] }
-  const nights = [night('d1', 9000, 100), night('d2', 9100, 110), night('d3', 9200, 120, true), night('d4', 5000, 60), night('d5', 5100, 70), night('d6', 5200, 80)]
+  const card: Card = { key: 'active', a_label: 'Active days', b_label: 'Quiet days', headline: '', verdict: '', rows: [{ metric: 'deep_sleep_minutes' } as Row] }
+  const deep = (day: string, steps: number, v: number, live = false) => ({ ...with_(day, steps, { deep_sleep_minutes: v }), live })
+  const nights = [deep('d1', 9000, 100), deep('d2', 9100, 110), deep('d3', 9200, 120, true), deep('d4', 5000, 60), deep('d5', 5100, 70), deep('d6', 5200, 80)]
   const rows = effect(nights, steps, [card])
-  assert.equal(rows.length, 1) // no other sleep measure has two nights on each side
+  assert.equal(rows.length, 1) // no other measure on the active-day list has two nights on each side
   const lead = rows[0]
   assert.ok(lead)
-  assert.equal(lead.metric, 'rem_sleep_minutes')
-  assert.equal(lead.label, 'REM sleep')
+  assert.equal(lead.metric, 'deep_sleep_minutes')
+  assert.equal(lead.label, 'deep sleep')
   assert.deepEqual([lead.n_a, lead.n_b, lead.a_mean, lead.b_mean], [3, 3, 110, 70])
   assert.deepEqual(lead.a_live, [false, false, true])
   assert.notEqual(lead.verdict, 'likely real') // 3 against 3 can't get under the corrected threshold
 })
 
-test('effect has nothing to compare for a habit that is a sleep measure itself', () => {
-  assert.deepEqual(effect([night('d1', 9000, 100)], { id: 'h3', name: 'Good night', measure: 'sleep_score', target: 80 }, []), [])
+test('each kind of habit compares only its own measures', () => {
+  const all = { rem_sleep_minutes: 100, sleep_avg_hrv_rmssd_ms: 50, deep_sleep_minutes: 80, total_sleep_minutes: 420, awake_minutes: 20 }
+  const nights = [9000, 9100, 9200, 5000, 5100, 5200].map((s, i) => with_(`d${i}`, s, { ...all, rem_sleep_minutes: 90 + i, deep_sleep_minutes: 70 + i, awake_minutes: 10 + i }))
+  assert.deepEqual(effect(nights, steps, []).map((r) => r.metric).sort(), ['awake_minutes', 'deep_sleep_minutes']) // no REM, no HRV for an active day
+  const bed: Habit = { id: 'b', name: 'Bed', measure: 'bedtime', target: 13 }
+  const early = nights.map((n, i) => ({ ...n, onset_h: i < 3 ? 12 : 14 }))
+  assert.deepEqual(effect(early, bed, []).map((r) => r.metric).sort(), ['rem_sleep_minutes', 'total_sleep_minutes']) // no HRV, no deep sleep
+})
+
+test('a lead measure with too few nights drops out without hiding the rest', () => {
+  // live-style nights: REM but no deep sleep, so an active day's first measure has nothing to compare
+  const nights = [9000, 9100, 9200, 5000, 5100, 5200].map((s, i) => with_(`d${i}`, s, { awake_minutes: 10 + i, sleep_latency_minutes: 5 + i }))
+  assert.deepEqual(effect(nights, steps, []).map((r) => r.metric).sort(), ['awake_minutes', 'sleep_latency_minutes'])
+})
+
+test('a sleep habit looks at the morning after and the next day\'s steps, never at itself', () => {
+  const good: Habit = { id: 'g', name: 'Good night', measure: 'sleep_score', target: 80 }
+  const days = ['2026-11-23', '2026-11-24', '2026-11-25', '2026-11-26', '2026-11-27', '2026-11-28']
+  const scores = [90, 85, 60, 88, 55, 70], stepsThatDay = [4000, 9000, 9500, 3000, 9800, 3500]
+  const nights = days.map((d, i) => with_(d, stepsThatDay[i] ?? null, { sleep_score: scores[i] ?? 0, daily_recovery_score: 50 + i }))
+  const rows = effect(nights, good, [])
+  assert.equal(rows[0]?.metric, 'daily_recovery_score') // named first, in advance
+  const next = rows.find((r) => r.metric === 'next_day_steps')
+  assert.ok(next)
+  // kept nights 23, 24, 26 are followed by 9000, 9500, 9800 steps; missed 25 and 27 by 3000 and 3500; 28 has no next day
+  assert.deepEqual([next.a_values, next.b_values], [[9000, 9500, 9800], [3000, 3500]])
+  assert.ok(!rows.some((r) => r.metric === 'sleep_score'))
+  const rec: Habit = { id: 'r', name: 'Recovered', measure: 'daily_recovery_score', target: 52 }
+  assert.ok(!effect(nights, rec, []).some((r) => r.metric === 'daily_recovery_score'))
 })
 
 test('moreNights names what each side lacks, and nothing when both have enough', () => {

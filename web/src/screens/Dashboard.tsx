@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { PixelRat } from '../art/PixelRat'
-import { MEASURES, effect, formatValue, indicators, load, nightName, pastDays, progress, record, save, spread, targetText, value } from '../habits'
+import { MEASURES, WHY, effect, formatValue, indicators, kindOf, load, nightName, pastDays, progress, record, save, spread, targetText, value } from '../habits'
 import type { Habit, Measure } from '../habits'
 import type { Night, Person, Refresh, RoomRow } from '../model'
 import { MeasureChart, NightDots, Sparkline } from './charts'
@@ -145,10 +145,11 @@ export function Dashboard({ person, people, room, onSwitch, onSynced }: {
                       {inds.length > 0 ? (
                         <HabitCompare inds={inds} />
                       ) : (
-                        <p className="says">{MEASURES[h.measure].rule === 'done' || ['bedtime', 'steps'].includes(h.measure)
-                          ? 'Lab Rat needs at least two kept and two missed nights before it can compare your sleep.'
-                          : `This habit is a sleep measure itself, so Lab Rat counts how often you hit it: ${rec.hits} of ${rec.known} nights.`}</p>
+                        <p className="says">{kindOf(h.measure) === 'sleep'
+                          ? `Lab Rat needs at least two nights you hit it and two you missed, each with a morning after, before it can compare. So far you hit it on ${rec.hits} of ${rec.known} nights.`
+                          : 'Lab Rat needs at least two kept and two missed nights before it can compare.'}</p>
                       )}
+                      <p className="fine why">{WHY[kindOf(h.measure)]}</p>
                       <details>
                         <summary>More detail</summary>
                         <MeasureChart nights={nights} habit={h} />

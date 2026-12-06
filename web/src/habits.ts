@@ -132,14 +132,46 @@ const SLEEP: Record<string, [string, string]> = {
   sleep_latency_minutes: ['time to fall asleep', 'min'], sleep_resting_heart_rate_bpm: ['resting heart rate in sleep', 'bpm'],
   sleep_avg_hrv_rmssd_ms: ['HRV in sleep', 'ms'], daily_recovery_score: ['recovery score', 'pts'],
 }
+// the card measures plus what only habits use: the night's extras from the export, and the day after the night
+const LABELS: Record<string, [string, string]> = {
+  ...SLEEP, total_sleep_minutes: ['total sleep', 'min'], sleep_efficiency_pct: ['sleep efficiency', '%'],
+  awake_minutes: ['awake after falling asleep', 'min'], next_day_steps: ['steps the next day', 'steps'],
+}
 // which finding a habit tests: bedtime habits go with the late/early-bedtime card, and so on
 export const CARD_FOR: Partial<Record<Measure, string>> = { bedtime: 'bedtime', steps: 'active', workout: 'workout' }
-// one sleep measure on kept nights (a) against missed nights (b), in the same shape as a card's row
+
+// What each kind of habit is compared on, chosen from published studies before looking at anyone's nights, so a
+// habit can't go fishing. A sleep-measure habit looks at the morning and day after, not at the sleep it's made of.
+export type Kind = 'bedtime' | 'active' | 'workout' | 'sleep'
+export const kindOf = (m: Measure): Kind => (m === 'bedtime' ? 'bedtime' : m === 'steps' ? 'active' : m === 'workout' ? 'workout' : 'sleep')
+export const TRACKS: Record<Kind, string[]> = {
+  bedtime: ['rem_sleep_minutes', 'total_sleep_minutes', 'sleep_latency_minutes', 'sleep_resting_heart_rate_bpm', 'sleep_score'],
+  active: ['deep_sleep_minutes', 'awake_minutes', 'sleep_efficiency_pct', 'sleep_latency_minutes', 'sleep_resting_heart_rate_bpm'],
+  workout: ['sleep_resting_heart_rate_bpm', 'sleep_avg_hrv_rmssd_ms', 'daily_recovery_score', 'sleep_latency_minutes', 'deep_sleep_minutes'],
+  sleep: ['daily_recovery_score', 'next_day_steps'],
+}
+export const WHY: Record<Kind, string> = {
+  bedtime: 'Tracks total sleep, REM, time to fall asleep, resting heart rate and sleep score. REM comes mostly late in the night, so a later bedtime with the same wake-up can cut it short.',
+  active: "Tracks deep sleep, time awake after falling asleep, sleep efficiency, time to fall asleep and resting heart rate, the measures studies of activity and sleep look at. Day-to-day links in those studies are small and mixed. Blood oxygen isn't in the band's data, so it isn't here.",
+  workout: "Tracks resting heart rate and HRV in sleep, the next morning's recovery, time to fall asleep and deep sleep, the measures studies of exercise and that night's sleep look at. It can't tell a late workout from an early one.",
+  sleep: "Tracks the next morning's recovery and the next day's steps, not the sleep this habit is made of. Studies disagree on how sleep and the next day's activity go together; here more steps count as better.",
+}
+const tracks = (h: Habit): string[] => TRACKS[kindOf(h.measure)].filter((m) => m !== h.measure)
+
+// a night's value for a tracked measure: the next day's steps come from the night after, when the band has it
+function metricValue(n: Night, metric: string, stepsOn: Map<string, number | null>): number | undefined {
+  if (metric !== 'next_day_steps') return n.values[metric]
+  const next = new Date(`${n.day}T12:00:00Z`)
+  next.setUTCDate(next.getUTCDate() + 1)
+  return stepsOn.get(next.toISOString().slice(0, 10)) ?? undefined
+}
+// one measure on kept nights (a) against missed nights (b), in the same shape as a card's row
 function compare(nights: Night[], h: Habit, metric: string, alpha: number): Row | null {
-  const [label, unit] = SLEEP[metric] ?? [metric, '']
+  const [label, unit] = LABELS[metric] ?? [metric, '']
+  const stepsOn = new Map(nights.map((n) => [n.day, n.steps]))
   const a: number[] = [], b: number[] = [], aLive: boolean[] = [], bLive: boolean[] = []
   for (const n of nights) {
-    const k = hit(n, h), s = n.values[metric]
+    const k = hit(n, h), s = metricValue(n, metric, stepsOn)
     if (k === null || s === undefined) continue
     ;(k ? a : b).push(s)
     ;(k ? aLive : bLive).push(n.live)
@@ -151,26 +183,26 @@ function compare(nights: Night[], h: Habit, metric: string, alpha: number): Row 
     a_values: a, b_values: b, a_live: aLive, b_live: bLive, p, needed: nightsNeeded(a, b), q: p, verdict: verdictFor(p, a, b, alpha),
   }
 }
-// every sleep measure on nights the habit was kept against nights it wasn't, lead measure first. The lead is the
-// one the matching finding led with (picked by the backend across all measures with FDR control), else sleep
-// score; it is never re-picked here, so a habit can't go fishing. Only habits that aren't sleep itself get this.
+// the habit's own measures on nights it was kept against nights it wasn't, lead measure first. The lead is the one the
+// matching finding led with when that's among the habit's measures (the backend picked it across every measure with
+// FDR control), else the first on the habit's list. It is never re-picked here.
 export function effect(nights: Night[], h: Habit, cards: Card[]): Row[] {
-  const key = CARD_FOR[h.measure]
-  if (key === undefined) return []
-  const card = cards.find((c) => c.key === key)?.rows[0], leadMetric = card?.metric ?? 'sleep_score'
-  // Bonferroni over every test on the person's cards keeps a habit from calling "likely real" what its card
-  // doesn't. With no card, sleep score was named in advance (one test), and the other measures share 0.05.
-  const tests = cards.reduce((n, c) => n + c.rows.length, 0), others = Object.keys(SLEEP).length
-  const leadAlpha = card ? 0.05 / Math.max(1, tests) : 0.05, restAlpha = card ? leadAlpha : 0.05 / others
+  const list = tracks(h), key = CARD_FOR[h.measure], card = key ? cards.find((c) => c.key === key)?.rows[0] : undefined
+  const fromCard = card !== undefined && list.includes(card.metric), leadMetric = fromCard ? card.metric : list[0]
+  if (leadMetric === undefined) return []
+  // Bonferroni over every test on the person's cards keeps a habit from calling "likely real" what its card doesn't.
+  // Otherwise the first measure was named in advance (one test), and the rest share 0.05.
+  const tests = cards.reduce((n, c) => n + c.rows.length, 0)
+  const leadAlpha = fromCard ? 0.05 / Math.max(1, tests) : 0.05, restAlpha = fromCard ? leadAlpha : 0.05 / Math.max(1, list.length - 1)
+  // a lead without enough nights (live nights lack some measures) drops out on its own; the rest still show
   const lead = compare(nights, h, leadMetric, leadAlpha)
-  if (!lead) return []
-  const rest = Object.keys(SLEEP).filter((m) => m !== leadMetric).flatMap((m) => compare(nights, h, m, restAlpha) ?? [])
-  return [lead, ...rest.sort((x, y) => x.p - y.p)]
+  const rest = list.filter((m) => m !== leadMetric).flatMap((m) => compare(nights, h, m, restAlpha) ?? [])
+  return [...(lead ? [lead] : []), ...rest.sort((x, y) => x.p - y.p)]
 }
 
-// which way is "better" follows how the band scores sleep: more REM and deep sleep, higher HRV and scores,
-// falling asleep sooner and a lower resting heart rate in sleep
-const HIGHER_BETTER = new Set(['sleep_score', 'deep_sleep_minutes', 'rem_sleep_minutes', 'sleep_avg_hrv_rmssd_ms', 'daily_recovery_score'])
+// which way is "better" follows how the band scores sleep: more sleep, REM and deep sleep, higher HRV, efficiency and
+// scores, falling asleep sooner, less time awake and a lower resting heart rate in sleep; more steps the next day
+const HIGHER_BETTER = new Set(['sleep_score', 'deep_sleep_minutes', 'rem_sleep_minutes', 'sleep_avg_hrv_rmssd_ms', 'daily_recovery_score', 'total_sleep_minutes', 'sleep_efficiency_pct', 'next_day_steps'])
 // how far apart kept and missed nights are, in units of how much a night usually swings (Cohen's d);
 // size says how noticeable a gap is, and the row's verdict says how sure Lab Rat is that it's real
 export type Indicator = { row: Row; size: number; better: boolean; strength: 'big' | 'some' | 'little' }

@@ -59,9 +59,18 @@ def _export_nights(daily: Path, user: str) -> dict[str, dict[str, Any]]:
         onset = datetime.fromisoformat(r["sleep_onset_time"])
         out[(_ymd(wake) - timedelta(days=1)).isoformat()] = {
             "onset_h": (onset.hour + onset.minute / 60 - 12) % 24,
-            "values": {m: float(r[m]) for m in METRICS if r.get(m)},
+            "values": _values(r),
         }
     return out
+
+
+def _values(r: dict[str, str]) -> dict[str, float]:
+    # rebuilt here from the raw row rather than through night_values, so the test checks it
+    v = {m: float(r[m]) for m in (*METRICS, "sleep_efficiency_pct", "awake_minutes") if r.get(m)}
+    stages = [r.get(f"{k}_sleep_minutes") for k in ("light", "deep", "rem")]
+    if all(stages):
+        v["total_sleep_minutes"] = sum(float(s or 0) for s in stages)
+    return v
 
 
 def _export_steps(daily: Path, user: str) -> dict[str, int]:

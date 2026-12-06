@@ -23,6 +23,8 @@ METRICS: dict[str, tuple[str, str]] = {
     "sleep_avg_hrv_rmssd_ms": ("HRV in sleep", "ms"),
     "daily_recovery_score": ("recovery score", "pts"),
 }
+# night measures for the habits only: the cards don't test them, so their corrections stay put
+HABIT_EXTRAS = ("sleep_efficiency_pct", "awake_minutes")
 MIN_PER_SIDE = 2
 MIN_PEOPLE_FOR_ROOM = 4
 MIN_PEOPLE_FOR_ROOM_REAL = 5
@@ -94,10 +96,19 @@ def load_nights(sleep_csv: Path) -> list[Night]:
             Night(
                 day=datetime.strptime(wake, "%Y%m%d").date() - timedelta(days=1),  # noqa: DTZ007
                 onset_h=(onset.hour + onset.minute / 60 - 12) % 24,
-                values={m: float(row[m]) for m in METRICS if row.get(m)},
+                values=night_values(row),
             )
         )
     return nights
+
+
+def night_values(row: dict[str, str]) -> dict[str, float]:
+    """The card measures, the habit extras, and total sleep (light, deep and REM added up)."""
+    values = {m: float(row[m]) for m in (*METRICS, *HABIT_EXTRAS) if row.get(m)}
+    stages = [row.get(f"{k}_sleep_minutes") for k in ("light", "deep", "rem")]
+    if all(stages):
+        values["total_sleep_minutes"] = sum(float(v or 0) for v in stages)
+    return values
 
 
 def workout_days(path: Path) -> set[date]:

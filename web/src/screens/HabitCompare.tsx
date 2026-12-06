@@ -5,7 +5,7 @@ import { MINUS, fmt, moreNights } from '../model'
 import { Strip } from './Findings'
 
 // small numbers keep one decimal so a half-minute gap doesn't read as 0
-const num = (v: number): string => (Math.abs(v) < 10 ? fmt(v, 1) : String(Math.round(v)))
+const num = (v: number): string => (Math.abs(v) < 10 ? fmt(v, 1) : Math.round(v).toLocaleString('en-US'))
 const gapText = (i: Indicator): string => `${i.row.gap < 0 ? MINUS : '+'}${num(Math.abs(i.row.gap))} ${i.row.unit}`
 const word = (i: Indicator): string => (i.strength === 'little' ? 'Little gap' : i.better ? 'Better' : 'Worse')
 const tone = (i: Indicator): string => (i.strength === 'little' ? 'little' : i.better ? 'better' : 'worse')
@@ -50,7 +50,7 @@ export function HabitCompare({ inds }: { inds: Indicator[] }) {
           {need ? ` ${need} would tell.` : ''}
         </p>
       </div>
-      <p className="fine">Better and worse follow how the band scores sleep. Differences, not causes.</p>
+      <p className="fine">Better and worse follow how the band scores sleep. Differences the band measured, not causes.</p>
     </div>
   )
 }
