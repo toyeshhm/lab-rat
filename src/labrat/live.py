@@ -38,18 +38,35 @@ def _num(v: object) -> float | None:
     return float(v) if isinstance(v, int | float) and not isinstance(v, bool) else None
 
 
+def _epoch_s(v: object) -> float | None:
+    """Epoch seconds from a timestamp in seconds or milliseconds.
+
+    The docs say milliseconds; Open Wearables saw seconds on live sleep sessions. A value past
+    1e11 is milliseconds (1e11 seconds is the year 5138), so both read the same.
+    """
+    n = _num(v)
+    if n is None or n <= 0:
+        return None
+    return n / 1000 if n > 1e11 else n  # noqa: PLR2004
+
+
+def _onset(session: dict[str, object]) -> float | None:
+    """When sleep began: sleep_onset, else the session's start."""
+    return _epoch_s(session.get("sleep_onset")) or _epoch_s(session.get("start_timestamp"))
+
+
 def night_from_sleep(wake: date, payload: object) -> Night | None:
     """The main (longest) sleep in a GET /v1/sleep response, shaped like an export night."""
     if not isinstance(payload, dict) or not isinstance(payload.get("data"), list):
         return None  # 204 or an empty body: no sleep that night
-    sessions = [s for s in payload["data"] if isinstance(s, dict) and _num(s.get("sleep_onset"))]
+    sessions = [s for s in payload["data"] if isinstance(s, dict) and _onset(s) is not None]
     if not sessions:
         return None
     main = max(
         sessions,
         key=lambda s: (_num(s.get("end_timestamp")) or 0) - (_num(s.get("start_timestamp")) or 0),
     )
-    onset = datetime.fromtimestamp((_num(main["sleep_onset"]) or 0) / 1000, UTC).astimezone(LOCAL)
+    onset = datetime.fromtimestamp(_onset(main) or 0, UTC).astimezone(LOCAL)
     bio = b if isinstance(b := main.get("biometrics"), dict) else {}
     score = s if isinstance(s := main.get("score"), dict) else {}
     raw = {
