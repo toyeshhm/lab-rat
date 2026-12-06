@@ -94,14 +94,63 @@ def test_live_nights_never_count_as_rest_days() -> None:
     assert [n.day.day for n in workout.b] == [22, 23]
 
 
-def test_live_nights_stay_out_of_the_steps_split() -> None:
-    """The export's last day holds a partial step count, so a live night can't be called quiet."""
+def test_live_nights_use_their_own_steps_in_the_split() -> None:
+    """The export's last day holds a partial step count; a live night uses the API's full day."""
     days = (20, 21, 22, 23, 24)
-    nights = [Night(day=date(2026, 11, d), onset_h=12.0, values={}, live=d == 24) for d in days]
+    nights = [Night(day=date(2026, 11, d), onset_h=12.0, values={}) for d in days[:4]]
+    nights += [Night(day=date(2026, 11, 24), onset_h=12.0, values={}, live=True, steps=12000)]
+    nights += [Night(day=date(2026, 11, 26), onset_h=12.0, values={}, live=True)]  # no steps yet
     steps = {date(2026, 11, d): s for d, s in zip(days, (9000, 9500, 3000, 3500, 800), strict=True)}
-    found = find_experiments(nights, set(), steps, (date(2026, 11, 25), date(2026, 11, 29)))
+    found = find_experiments(nights, set(), steps, (date(2026, 12, 25), date(2026, 12, 29)))
     [active] = [e for e in found if e.key == "active"]
-    assert sorted(n.day.day for n in active.a + active.b) == [20, 21, 22, 23]
+    assert sorted(n.day.day for n in active.a) == [
+        20,
+        21,
+        24,
+    ]  # 12,000 counts, not the export's 800
+    assert sorted(n.day.day for n in active.b) == [22, 23]
+
+
+def test_refresh_adds_recovery_and_steps_to_live_nights(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Recovery comes from that wake day's scores, steps from the evening's step total."""
+    sleep = {
+        "data": [
+            {
+                "sleep_onset": 1796372190000,
+                "start_timestamp": 1796372000000,
+                "end_timestamp": 1796400000000,
+                "rem_sleep_mins": 90,
+            }
+        ]
+    }
+    answers = {
+        "/v1/sleep": sleep,
+        "/v1/scores": {"recovery": {"value": 57, "processing": False}},
+        "/v1/step/details": {
+            "metrics": [{"name": "Calories", "value": 1.0}, {"name": "Steps", "value": 9876}]
+        },
+    }
+    asked: list[tuple[str, str]] = []
+
+    def fake(_c: object, path: str, params: dict[str, str]) -> object:
+        asked.append((path, params["date"]))
+        return answers[path]
+
+    monkeypatch.setattr(sensorbio, "client", contextlib.nullcontext)
+    monkeypatch.setattr(sensorbio, "get_json", fake)
+    got: list[list[Night]] = []
+    monkeypatch.setattr(live, "rejudge", lambda _p, _l, nights, _f: got.append(nights))
+    private: Private = {
+        "daily": "x",
+        "export_end": "2026-12-04",
+        "break_days": ["2026-11-25", "2026-11-29"],
+        "users": {"P01": "u1"},
+    }
+    refresh(private, "P01", today=date(2026, 12, 5))
+    [[n]] = got
+    assert (n.values["daily_recovery_score"], n.steps, n.live) == (57.0, 9876, True)
+    assert ("/v1/scores", "2026-12-05") in asked
+    assert ("/v1/step/details", "2026-12-04") in asked
 
 
 def test_rejudge_adds_live_nights_to_the_export(tmp_path: Path) -> None:

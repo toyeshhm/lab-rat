@@ -9,9 +9,9 @@ function explain(c: Card, a: string, b: string): string {
   if (c.key === 'break' && c.verdict !== 'likely real') return "The break is over, so this one can't collect more nights. Read it as a hint, not an answer."
   if (c.verdict === 'likely real') return 'Unlikely to be chance: it held up in a test that shuffles your nights.'
   if (c.verdict.startsWith('need') && row?.needed != null) {
-    const target = Math.max(row.needed, 3), more = (n: number, word: string) => (target > n ? [`${target - n} more ${word}`] : [])
-    const parts = [...more(row.n_a, a), ...more(row.n_b, b)]
-    return `About ${parts.join(' and ')} night${target - Math.min(row.n_a, row.n_b) === 1 && parts.length === 1 ? '' : 's'} and Lab Rat can tell whether it's real.`
+    const target = Math.max(row.needed, 3)
+    const more = (n: number, word: string) => (target > n ? [`${target - n} more ${word} night${target - n === 1 ? '' : 's'}`] : [])
+    return `About ${[...more(row.n_a, a), ...more(row.n_b, b)].join(' and ')} and Lab Rat can tell whether it's real.`
   }
   if (c.verdict.startsWith('too noisy')) return 'Your nights swing too much to tell with this many. Keep wearing the band.'
   return 'No difference so far.'
