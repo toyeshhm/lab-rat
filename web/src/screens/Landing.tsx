@@ -5,7 +5,7 @@ import { chart } from '../art/paper'
 import { useScene } from '../art/useScene'
 import { PHONE } from '../art/lab'
 import { nightName } from '../habits'
-import { bedtimes, facts } from '../landing'
+import { bedtimes } from '../landing'
 import type { Results } from '../model'
 import { Foot } from './Foot'
 
@@ -39,7 +39,7 @@ export function Landing({ onLogIn, results }: { onLogIn: () => void; results: Re
     return () => undefined
   }, [])
 
-  const a = narrow ? ART.narrow : ART.wide, f = results ? facts(results) : null
+  const a = narrow ? ART.narrow : ART.wide
   const example = results?.people.find((p) => p.label === EXAMPLE), ruler = example ? bedtimes(example.timeline) : []
   const t = (px: number) => px / a.k // label sizes are set in screen pixels, the notes are drawn in the art's own pixels
 
@@ -98,29 +98,8 @@ export function Landing({ onLogIn, results }: { onLogIn: () => void; results: Re
           </div>
         </section>
 
-        {f && (
-          <section className="log" aria-labelledby="log-h">
-            <h2 id="log-h" className="kicker">Plate 2 · the Hack the Waveform export</h2>
-            <ul>
-              <li><b>{f.people}</b><span>people wore the band</span></li>
-              <li><b>{f.maxNights}</b><span>nights at most, each</span></li>
-              <li><b>{f.experiments}</b><span>experiments found in their nights</span></li>
-            </ul>
-            <div className="tally">
-              <p>How the {f.experiments} came out so far</p>
-              <div className="tally-bar" role="img" aria-label={`${f.real} likely real, ${f.need} need more nights, ${f.noisy} too noisy to tell yet`}>
-                {f.real > 0 && <span className="real" style={{ flexGrow: f.real }} />}
-                <span className="need" style={{ flexGrow: f.need }} /><span className="noisy" style={{ flexGrow: f.noisy }} />
-              </div>
-              <ul className="tally-key" aria-hidden="true">
-                <li><span className="chip">likely real</span> {f.real}</li><li><span className="chip red">need more nights</span> {f.need}</li><li><span className="chip dim">too noisy to tell yet</span> {f.noisy}</li>
-              </ul>
-            </div>
-          </section>
-        )}
-
         <section id="inside" className="inside" aria-labelledby="inside-h">
-          <p className="kicker">Plate 3</p>
+          <p className="kicker">Plate 2</p>
           <h2 id="inside-h">Inside the app</h2>
           <p className="lede">Log in as any of the people who wore the band and this is what you see. Every number is that person's own nights.</p>
           <div className="prints">
@@ -135,7 +114,7 @@ export function Landing({ onLogIn, results }: { onLogIn: () => void; results: Re
         </section>
 
         <section id="how" className="protocol paper-css" aria-labelledby="how-h">
-          <p className="kicker on-paper">Plate 4</p>
+          <p className="kicker on-paper">Plate 3</p>
           <h2 id="how-h">How it works</h2>
           <ol>
             {STEPS.map((s) => (
