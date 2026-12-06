@@ -3,7 +3,7 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-from bodyclock import api
+from labrat import api
 
 http = TestClient(api.app)
 
@@ -12,20 +12,18 @@ def test_health() -> None:
     assert http.get("/api/health").json() == {"ok": True}
 
 
-def test_people_missing_summary_says_how_to_fix(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
-    monkeypatch.setattr(api, "SUMMARY", tmp_path / "none.json")
-    r = http.get("/api/people")
+def test_results_missing_says_how_to_fix(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    monkeypatch.setattr(api, "RESULTS", tmp_path / "none.json")
+    r = http.get("/api/results")
     assert r.status_code == 404
     assert "make prep" in r.json()["detail"]
 
 
-def test_people_serves_summary(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
-    f = tmp_path / "summary.json"
-    f.write_text('[{"label": "P01"}]')
-    monkeypatch.setattr(api, "SUMMARY", f)
-    assert http.get("/api/people").json() == [{"label": "P01"}]
+def test_results_served(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    f = tmp_path / "results.json"
+    f.write_text('{"people": [{"label": "P01"}], "room": []}')
+    monkeypatch.setattr(api, "RESULTS", f)
+    assert http.get("/api/results").json() == {"people": [{"label": "P01"}], "room": []}
 
 
 def test_live_sleep_rejects_bad_user_id() -> None:
