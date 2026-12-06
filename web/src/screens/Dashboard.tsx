@@ -7,6 +7,7 @@ import { MeasureChart, NightDots, Sparkline } from './charts'
 import { Findings, MeasuresTable } from './Findings'
 import { HabitCompare } from './HabitCompare'
 import { HabitEditor } from './HabitEditor'
+import { Foot } from './Foot'
 
 // what the band measured, in the order people read a sleep report
 const TILES: Measure[] = ['sleep_score', 'rem_sleep_minutes', 'deep_sleep_minutes', 'bedtime', 'sleep_resting_heart_rate_bpm', 'sleep_avg_hrv_rmssd_ms', 'daily_recovery_score', 'steps']
@@ -168,7 +169,7 @@ export function Dashboard({ person, people, room, onSwitch, onSynced }: {
           <p className="legend fine"><span className="dot kept" aria-hidden="true" /> kept <span className="dot missed" aria-hidden="true" /> missed <span className="dot none" aria-hidden="true" /> no data · Habits are saved in this browser.</p>
         </section>
       </main>
-      <footer className="site-foot">Band differences, not causes. Not medical advice.</footer>
+      <Foot />
       {editing && <HabitEditor key={editing === 'new' ? 'new' : editing.id} habit={editing === 'new' ? null : editing} onSave={upsert} onDelete={remove} onClose={() => setEditing(null)} />}
     </div>
   )

@@ -3,6 +3,7 @@ import { PixelRat } from '../art/PixelRat'
 import { chart } from '../art/paper'
 import { useScene } from '../art/useScene'
 import { PHONE } from '../art/lab'
+import { Foot } from './Foot'
 
 const STEPS = [
   { n: '1', title: 'Wear the band', text: 'Your Sensor Bio band already measures every night: when you went to bed, your sleep stages, heart rate, HRV and steps.' },
@@ -17,7 +18,8 @@ export function Landing({ onLogIn }: { onLogIn: () => void }) {
   useScene(async () => {
     if (!chartC.current) return () => undefined
     const narrow = matchMedia(PHONE).matches
-    await chart(chartC.current, '/art/strip-bare.png', { sx: 0, sy: 0, sw: 760, sh: 260, dx: 0, dy: narrow ? 8 : 40, k: narrow ? 0.5 : 0.9 })
+    const h = chartC.current.getBoundingClientRect().height // the hand sits in the middle of the shorter, wider hero
+    await chart(chartC.current, '/art/strip-bare.png', { sx: 0, sy: 0, sw: 760, sh: 260, dx: 0, dy: narrow ? 8 : Math.max(24, (h - 260 * 0.9) / 2), k: narrow ? 0.5 : 0.9 })
     return () => undefined
   }, [])
 
@@ -64,7 +66,7 @@ export function Landing({ onLogIn }: { onLogIn: () => void }) {
           <button className="btn" type="button" onClick={onLogIn}>Log in</button>
         </section>
       </main>
-      <footer className="site-foot">Built for Hack the Waveform with Sensor Bio data. People appear only as P01, P02 and so on.</footer>
+      <Foot />
     </div>
   )
 }
