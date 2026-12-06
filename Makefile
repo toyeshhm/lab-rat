@@ -1,6 +1,5 @@
 DL ?= $(HOME)/Downloads
 DAILY ?= $(firstword $(wildcard $(DL)/5e860c94*))
-RAW ?= $(wildcard $(DL)/b1017ab6*) $(wildcard $(DL)/31e82cd9*)
 
 .PHONY: setup lint test check prep api web
 
@@ -19,12 +18,12 @@ test:
 
 check: lint test
 
-# Exports to data/summary.json. Override paths: make prep DAILY=<dir> RAW="<dir> <dir>"
+# Export -> data/results.json. Override: make prep DAILY=<export dir>
 prep:
-	uv run python -m bodyclock.prep --daily "$(DAILY)" $(foreach r,$(RAW),--raw "$(r)") --out data/summary.json
+	uv run python -m labrat.prep --daily "$(DAILY)" --out data/results.json
 
 api:
-	uv run uvicorn bodyclock.api:app --reload --port 8000 $(if $(wildcard .env),--env-file .env)
+	uv run uvicorn labrat.api:app --reload --port 8000 $(if $(wildcard .env),--env-file .env)
 
 web:
 	cd web && npm run dev

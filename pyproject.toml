@@ -1,7 +1,7 @@
 [project]
-name = "bodyclock"
+name = "labrat"
 version = "0.1.0"
-description = "Body Clock: the time zone your body actually runs on, from Sensor Bio wearable data."
+description = "Lab Rat: experiments already hiding in your Sensor Bio wearable data."
 requires-python = ">=3.12"
 dependencies = [
     "fastapi==0.124.4",
@@ -22,7 +22,7 @@ requires = ["hatchling"]
 build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
-packages = ["src/bodyclock"]
+packages = ["src/labrat"]
 
 [tool.ruff]
 line-length = 100
