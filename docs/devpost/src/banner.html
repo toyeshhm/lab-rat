@@ -1,0 +1,30 @@
+<!doctype html>
+<!-- Section banner, 1600x250. The title comes from the hash: banner.html#Inspiration -->
+<html><head><meta charset="utf-8"><link rel="stylesheet" href="lab.css">
+<style>
+  .frame { width: 1600px; height: 250px; }
+  .row { position: absolute; inset: 16px; display: grid; grid-template-columns: 300px 1fr 300px; align-items: center; }
+  .left { display: flex; justify-content: center; align-items: center; gap: 0; }
+  .rat { width: 162px; height: 108px; }
+  h1 { font-size: 88px; text-align: center; text-transform: uppercase; letter-spacing: 2px; color: var(--ink); }
+  h1 .under { display: block; margin: 22px auto 0; height: 8px; width: 160px; background: repeating-linear-gradient(90deg, var(--ember) 0 16px, transparent 16px 24px); }
+  svg { display: block; margin: 0 auto; }
+</style></head>
+<body><div class="frame">
+  <div class="sheet"></div>
+  <div class="row">
+    <div class="left"><img class="rat" src="rat.png" alt=""></div>
+    <h1 class="disp"><span id="t">Title</span><span class="under"></span></h1>
+    <!-- two rows of nights with an average tick each: the finding strip from the app -->
+    <svg width="220" height="110" viewBox="0 0 220 110" aria-hidden="true">
+      <line x1="0" x2="220" y1="32" y2="32" stroke="#7a1416" stroke-width="3"/>
+      <line x1="0" x2="220" y1="80" y2="80" stroke="#7a1416" stroke-width="3"/>
+      <g fill="#ff7a52"><circle cx="24" cy="32" r="9"/><circle cx="62" cy="32" r="9"/><circle cx="104" cy="32" r="9"/>
+        <circle cx="132" cy="80" r="9"/><circle cx="168" cy="80" r="9"/><circle cx="196" cy="80" r="9"/></g>
+      <circle cx="150" cy="80" r="9" fill="#16d662"/>
+      <rect x="61" y="14" width="5" height="36" fill="#eadfcf"/><rect x="161" y="62" width="5" height="36" fill="#eadfcf"/>
+    </svg>
+  </div>
+</div>
+<script>document.getElementById('t').textContent = decodeURIComponent(location.hash.slice(1) || 'Title')</script>
+</body></html>
