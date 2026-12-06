@@ -92,6 +92,16 @@ def test_live_nights_never_count_as_rest_days() -> None:
     assert [n.day.day for n in workout.b] == [22, 23]
 
 
+def test_live_nights_stay_out_of_the_steps_split() -> None:
+    """The export's last day holds a partial step count, so a live night can't be called quiet."""
+    days = (20, 21, 22, 23, 24)
+    nights = [Night(day=date(2026, 11, d), onset_h=12.0, values={}, live=d == 24) for d in days]
+    steps = {date(2026, 11, d): s for d, s in zip(days, (9000, 9500, 3000, 3500, 800), strict=True)}
+    found = find_experiments(nights, set(), steps, (date(2026, 11, 25), date(2026, 11, 29)))
+    [active] = [e for e in found if e.key == "active"]
+    assert sorted(n.day.day for n in active.a + active.b) == [20, 21, 22, 23]
+
+
 def test_rejudge_adds_live_nights_to_the_export(tmp_path: Path) -> None:
     sleep = tmp_path / "sleep_and_scores"
     sleep.mkdir()

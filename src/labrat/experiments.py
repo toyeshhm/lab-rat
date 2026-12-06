@@ -141,7 +141,8 @@ def find_experiments(
         [n for n in known if n.day in workouts],
         [n for n in known if n.day not in workouts],
     )
-    stepped = [n for n in nights if n.day in steps]
+    # a live night's day is past the export, which only holds a partial step count for it
+    stepped = [n for n in nights if n.day in steps and not n.live]
     if stepped:
         mid = statistics.median(steps[n.day] for n in stepped)
         found += _split(
