@@ -92,15 +92,15 @@ export function Dashboard({ person, people, room, onSwitch, onSynced }: {
 
         <section aria-labelledby="find-h">
           <div className="sec-head">
-            <h2 id="find-h">What your nights already show</h2>
-            <p className="fine">Natural experiments in nights the band already measured. Differences, not causes.</p>
+            <h2 id="find-h">Results of your experiments</h2>
+            <p className="fine">Experiments your nights already ran, as the band measured them. Differences, not causes.</p>
           </div>
           <Findings person={person} room={room} habits={habits} onTrack={upsert} />
         </section>
 
         <section aria-labelledby="hab-h">
           <div className="sec-head">
-            <h2 id="hab-h">Your habits</h2>
+            <h2 id="hab-h">Are your new habits working?</h2>
             <button className="btn small" type="button" onClick={() => setEditing('new')}>+ New habit</button>
           </div>
           {habits.length === 0 && <p className="empty">No habits yet. Add one, like "in bed by 00:30", and Lab Rat checks every night the band measured.</p>}

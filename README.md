@@ -1,6 +1,6 @@
 # Lab Rat
 
-Health advice is generic. Your band already knows whether it works for you.
+Lab Rat tells you the results of your experiments and whether your new habits are working, or how many more nights it needs to know.
 
 Lab Rat finds the experiments already hiding in a person's Sensor Bio data: workout days against rest days, active days against quiet days, Thanksgiving break against school days, late bedtimes against early ones. Each one becomes a finding, like "Late bedtimes: −56 min REM sleep, need 1 more night", judged honestly. Built for **Hack the Waveform** (Silicon Hills Project x Sensor Bio, Dec 4-6 2026).
 
@@ -12,8 +12,8 @@ Findings describe differences measured by the band, never causes. Lab Rat is not
 
 - **Landing page** with Log in. There are no accounts in the demo: Log in opens the dashboard, and the person picker switches between the 17 people with at least 3 nights (P01, P02 and so on).
 - **Last night:** eight numbers from the band (sleep score, REM, deep sleep, bedtime, resting heart rate, HRV, recovery, steps), each against the person's own average, with a trend line.
-- **What your nights already show:** one card per experiment, closest to an answer first. A dot for every night on each side, the verdict in plain words ("About 1 more late night and Lab Rat can tell whether it's real"), the same measure across everyone, a table of all seven measures, and "Track it as a habit".
-- **Your habits:** rules on nights the band already measured (in bed by 00:30, at least 8,000 steps, a workout, a sleep measure over or under a target). Nothing is logged by hand. Each habit shows a mark per night (kept, missed, no data), recent nights kept, a streak, and a progress chart. "What the band says" compares kept and missed nights on the measure the matching finding led with. Habits are saved in the browser.
+- **Results of your experiments:** one card per experiment, closest to an answer first. A dot for every night on each side, the verdict in plain words ("About 1 more late night and Lab Rat can tell whether it's real"), the same measure across everyone, a table of all seven measures, and "Track it as a habit".
+- **Are your new habits working?** Rules on nights the band already measured (in bed by 00:30, at least 8,000 steps, a workout, a sleep measure over or under a target). Nothing is logged by hand. Each habit shows a mark per night (kept, missed, no data), recent nights kept, a streak, and a progress chart. "What the band says" compares kept and missed nights on the measure the matching finding led with. Habits are saved in the browser.
 - **Sync from Sensor Bio** pulls every night since the export from the REST API, with that day's recovery score and steps, marks them live in green, and re-judges every card.
 
 ## Run it

@@ -33,7 +33,9 @@ async function el(p, loc, name, pad = 24) {
 const shots = {
   async landing() {
     const p = await page('#/')
-    await p.screenshot({ path: join(out, 'landing.jpg'), clip: { x: 0, y: 0, width: 1440, height: 720 }, type: 'jpeg', quality: 90 })
+    // down to the hero's bottom edge, however tall the headline makes it
+    const h = await p.locator('section.hero').evaluate((e) => Math.ceil(e.getBoundingClientRect().bottom + 24))
+    await p.screenshot({ path: join(out, 'landing.jpg'), clip: { x: 0, y: 0, width: 1440, height: h }, type: 'jpeg', quality: 90 })
     console.log('wrote landing')
   },
   async tiles() {

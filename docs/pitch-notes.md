@@ -20,7 +20,7 @@ Your band already measured every night. Some were late, some early. Some active,
 
 - Log in. No account, it's a demo.
 - **Last night:** eight numbers from the band, each against your own average.
-- **What your nights already show** (P04): "Late bedtimes: −56 min REM sleep. Need 1 more night." One dot per night. Lab Rat says how many more nights it needs before it will call this real.
+- **Results of your experiments** (P04): "Late bedtimes: −56 min REM sleep. Need 1 more night." One dot per night. Lab Rat says how many more nights it needs before it will call this real.
 - The Thanksgiving card admits the break is over, so it can never get more nights. It's a hint, not an answer.
 - **Habits:** "In bed by 01:30". Nothing to log, the band already knows. Progress: REM 132 vs 78 minutes on kept vs missed nights. Verdict: need 3 more nights.
 
@@ -42,7 +42,7 @@ Late bedtimes is now "−17 pts sleep score, need 1 more night". One night moved
 
 ## 2:40 Close (20 s)
 
-Every night you wear the band, Lab Rat gets one night closer to telling you what actually goes with your best sleep. Next: more nights, and the raw waveform the band records.
+Lab Rat tells you the results of your experiments and whether your new habits are working. Every night you wear the band brings the answer one night closer. Next: more nights, and the raw waveform the band records.
 
 ## Q&A prep
 

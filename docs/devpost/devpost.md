@@ -2,11 +2,11 @@
 
 **Project name:** Lab Rat
 
-**Tagline:** Your nights are already an experiment. Lab Rat finds the ones in your Sensor Bio data and tells you honestly how many more nights it needs to know.
+**Tagline:** Lab Rat tells you the results of your experiments and whether your new habits are working, or how many more nights it needs to know.
 
 **Built with:** python, fastapi, httpx, uvicorn, uv, pytest, ruff, mypy, react, typescript, vite, oxlint, vercel, sensor-bio
 
-**Links:** Live https://lab-rat.vercel.app · Video `[confirm: demo video URL]` · Repo `[confirm: repo URL, github.com/toyeshhm/body-clock is private today]`
+**Links:** Live https://lab-rat.vercel.app · Video `[confirm: demo video URL]` · Repo `[confirm: repo URL, github.com/toyeshhm/lab-rat is private today]`
 
 **Team:** toyeshhm (solo)
 
