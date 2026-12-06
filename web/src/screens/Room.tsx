@@ -1,5 +1,5 @@
 import { useRef } from 'react'
-import { C, bottle, lamp, rat, run, stage, tub } from '../art/lab'
+import { PHONE, C, bottle, lamp, rat, run, stage, tub } from '../art/lab'
 import { chart } from '../art/paper'
 import { useScene } from '../art/useScene'
 import type { RoomRow } from '../model'
@@ -24,7 +24,7 @@ export function Room({ rows }: { rows: RoomRow[] }) {
   useScene(async () => {
     const canvas = bg.current, paperEl = paper.current, fanEl = fan.current, chartEl = chartC.current, logoEl = logo.current, mainEl = main.current
     if (!canvas || !paperEl || !fanEl || !chartEl || !logoEl || !mainEl || !hero) return () => undefined
-    const s = stage(canvas, PX), W = s.w, narrow = W < 160
+    const s = stage(canvas, PX), W = s.w, narrow = matchMedia(PHONE).matches
     const pb = paperEl.getBoundingClientRect()
     const P = { x: Math.round(pb.left / PX), y: Math.round(pb.top / PX), w: Math.round(pb.width / PX), h: Math.round(pb.height / PX) }
     // look 3's home render at 1:1, forearm and band, cut at the band; LED at (330, 232)

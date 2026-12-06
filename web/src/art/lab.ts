@@ -20,6 +20,8 @@ const frozenAt = query.get('t')
 export const FROZEN = frozenAt === null ? null : Number(frozenAt)
 export const STILL = FROZEN === null && matchMedia('(prefers-reduced-motion: reduce)').matches
 const FPS = 12
+// the phone layout, the same breakpoint as index.css
+export const PHONE = '(max-width: 760px)'
 
 type FxEntry = { mod: FxModule; o: FxOptions; start: number; inst: Fx | null; at: number }
 export type Stage = ReturnType<typeof stage>

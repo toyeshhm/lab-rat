@@ -1,5 +1,5 @@
 import { useRef } from 'react'
-import { C, bottle, digits, lamp, rat, run, sheet, stage, text3, tub } from '../art/lab'
+import { PHONE, C, bottle, digits, lamp, rat, run, sheet, stage, text3, tub } from '../art/lab'
 import { chart } from '../art/paper'
 import { useScene } from '../art/useScene'
 import type { Person } from '../model'
@@ -15,7 +15,7 @@ export function Home({ people, current, onOpen }: { people: Person[]; current: s
   useScene(async () => {
     const canvas = bg.current, paperEl = paper.current, fanEl = fan.current, chartEl = chartC.current, logoEl = logo.current, list = cagesEl.current
     if (!canvas || !paperEl || !fanEl || !chartEl || !logoEl || !list) return () => undefined
-    const s = stage(canvas, PX), W = s.w, H = s.h, narrow = W < 160
+    const s = stage(canvas, PX), W = s.w, H = s.h, narrow = matchMedia(PHONE).matches
     const pb = paperEl.getBoundingClientRect()
     const P = { x: Math.round(pb.left / PX), y: Math.round(pb.top / PX), w: Math.round(pb.width / PX), h: Math.round(pb.height / PX) }
     // the whole hand from look 3's strip render (band at 165-245, fingers to 660)
