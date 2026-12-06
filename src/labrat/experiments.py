@@ -37,10 +37,20 @@ class Card(TypedDict):
     rows: list[dict[str, object]]
 
 
+class TimelineNight(TypedDict):
+    day: str  # the evening the night started
+    onset_h: float  # bedtime as hours after noon
+    values: dict[str, float]
+    steps: int | None  # that day's steps; None when the band has no activity for it
+    workout: bool | None  # None when workouts aren't known for that day (live nights)
+    live: bool
+
+
 class PersonResult(TypedDict):
     label: str
     nights: int
     cards: list[Card]
+    timeline: list[TimelineNight]
 
 
 class Results(TypedDict):
@@ -296,13 +306,43 @@ def person_experiments(
     return nights, exps
 
 
+def person_timeline(
+    daily: Path, user: str, nights: list[Night], known_until: date | None = None
+) -> list[TimelineNight]:
+    """Every night in date order with that day's steps and workout: what habits are checked on."""
+    workouts = workout_days(daily / "workouts" / f"{user}.csv")
+    steps = steps_by_day(daily / "activity" / f"{user}.csv")
+
+    def known(n: Night) -> bool:
+        return not n.live and (known_until is None or n.day <= known_until)
+
+    return [
+        {
+            "day": n.day.isoformat(),
+            "onset_h": round(n.onset_h, 2),
+            "values": n.values,
+            "steps": None if n.live else steps.get(n.day),
+            "workout": (n.day in workouts) if known(n) else None,
+            "live": n.live,
+        }
+        for n in sorted(nights, key=lambda n: n.day)
+    ]
+
+
 def build_results(daily: Path, break_days: tuple[date, date]) -> Results:
     people: list[PersonResult] = []
     everyone: list[list[Experiment]] = []
     for label, user in labels(daily).items():
         nights, exps = person_experiments(daily, user, break_days)
         everyone.append(exps)
-        people.append({"label": label, "nights": len(nights), "cards": person_cards(exps)})
+        people.append(
+            {
+                "label": label,
+                "nights": len(nights),
+                "cards": person_cards(exps),
+                "timeline": person_timeline(daily, user, nights),
+            }
+        )
     return {"people": people, "room": room_cards(everyone)}
 
 
