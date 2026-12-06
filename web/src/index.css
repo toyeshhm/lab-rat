@@ -23,3 +23,5 @@ th, td { text-align: left; padding: 6px 6px; border-bottom: 1px solid #252a33; }
 .room li { padding: 10px 0; border-bottom: 1px solid #252a33; }
 select { font: inherit; background: #161a22; color: inherit; border: 1px solid #353b47; border-radius: 6px; }
 footer { margin-top: 48px; font-size: 0.85rem; }
+.live { margin: 4px 0 16px; font: inherit; padding: 6px 12px; border-radius: 8px; border: 1px solid #353b47; background: #161a22; color: inherit; cursor: pointer; }
+.live:disabled { opacity: 0.6; cursor: wait; }
