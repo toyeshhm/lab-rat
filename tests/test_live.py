@@ -123,6 +123,13 @@ def test_rejudge_adds_live_nights_to_the_export(tmp_path: Path) -> None:
     deep = next(r for r in bedtime["rows"] if r["metric"] == "deep_sleep_minutes")
     # Median bedtime is 01:00, so "late" is the 02:00 export night plus the live one.
     assert (deep["n_a"], deep["a_mean"]) == (2, 41.5)
+    last = result["timeline"][-1]
+    assert (last["day"], last["live"], last["workout"], last["steps"]) == (
+        "2026-11-23",
+        True,
+        None,
+        None,
+    )
 
 
 @pytest.mark.skipif(not os.environ.get("SENSORBIO_API_KEY"), reason="needs the org key in .env")

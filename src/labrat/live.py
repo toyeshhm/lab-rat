@@ -12,7 +12,14 @@ from typing import TypedDict
 from zoneinfo import ZoneInfo
 
 from labrat import sensorbio
-from labrat.experiments import Card, Night, person_cards, person_experiments
+from labrat.experiments import (
+    Card,
+    Night,
+    TimelineNight,
+    person_cards,
+    person_experiments,
+    person_timeline,
+)
 
 # shortcut: every band at this event is in Austin; read each session's own offset if that changes.
 LOCAL = ZoneInfo("America/Chicago")
@@ -32,6 +39,7 @@ class Refresh(TypedDict):
     new_nights: int
     nights: int
     cards: list[Card]
+    timeline: list[TimelineNight]
 
 
 def _num(v: object) -> float | None:
@@ -118,4 +126,5 @@ def rejudge(private: Private, label: str, live: list[Night], fetched: list[str])
         "new_nights": sum(n.live for n in nights),
         "nights": len(nights),
         "cards": person_cards(exps),
+        "timeline": person_timeline(Path(private["daily"]), user, nights, known_until=end),
     }
