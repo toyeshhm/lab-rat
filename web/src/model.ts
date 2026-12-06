@@ -11,6 +11,8 @@ export type Row = {
   n_b: number
   a_values: number[]
   b_values: number[]
+  a_live: boolean[]
+  b_live: boolean[]
   p: number
   q: number
   verdict: string

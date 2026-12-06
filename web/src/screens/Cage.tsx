@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { C, FROZEN, GREEN, boxOf, digits, digitsW, lamp, loadImage, pellet, rat, rng, run, sheet, stage, wheel } from '../art/lab'
+import { C, FROZEN, GREEN, STILL, boxOf, digits, digitsW, lamp, loadImage, pellet, rat, rng, run, sheet, stage, wheel } from '../art/lab'
 import type { Stage } from '../art/lab'
 import { chart } from '../art/paper'
 import { useScene } from '../art/useScene'
@@ -26,7 +26,9 @@ export function Cage({ person }: { person: Person }) {
   const [open, setOpen] = useState(false)
   const pull = useRef<Pull | null>(FROZEN !== null ? { at: 0, landAt: 0.3, settled: true } : null)
   const liveRef = useRef<Refresh | null>(null)
-  const clock = useRef<() => number>(() => 0)
+  // one page clock for the screen's life, so a pull survives the scene being rebuilt (resize, another card)
+  const [born] = useState(() => performance.now())
+  const clock = () => (performance.now() - born) / 1000
   const refs = {
     bg: useRef<HTMLCanvasElement>(null), cage: useRef<HTMLElement>(null), card: useRef<HTMLElement>(null), clipc: useRef<HTMLCanvasElement>(null),
     clips: useRef<SVGSVGElement>(null), cols: useRef<HTMLDivElement>(null), unit: useRef<HTMLParagraphElement>(null), wheel: useRef<HTMLDivElement>(null),
@@ -50,7 +52,7 @@ export function Cage({ person }: { person: Person }) {
 
   const pullLive = () => {
     if (pull.current && !pull.current.settled) return
-    const p: Pull = { at: clock.current(), landAt: null, settled: false }
+    const p: Pull = { at: clock(), landAt: null, settled: false }
     pull.current = p
     setStatus('')
     setPhase('pull')
@@ -62,7 +64,7 @@ export function Cage({ person }: { person: Person }) {
       .then((data) => {
         liveRef.current = data
         setLive(data)
-        if (data.new_nights > 0) p.landAt = Math.max(clock.current(), p.at + 0.3)
+        if (data.new_nights > 0) p.landAt = Math.max(clock(), p.at + 0.3)
         else { p.settled = true; setPhase('idle'); setStatus(`No new nights since the export yet (asked for ${data.fetched.join(', ') || 'none'}).`) }
       })
       .catch((e: unknown) => { p.settled = true; setPhase('idle'); setStatus(`Couldn't reach Sensor Bio: ${e instanceof Error ? e.message : String(e)}`) })
@@ -129,8 +131,8 @@ export function Cage({ person }: { person: Person }) {
       const stepX = slotX('a', sa - 1) + slotW
       const step = { x: stepX, y: Math.round(mid - sh / 2), w: slotX('b', 0) - stepX, h: Math.round(sh) }
       const kBig = Math.max(1, Math.min(Math.floor((step.w - 4) / digitsW(label, 1)), Math.floor((step.h * 0.62) / 7)))
-      const out = { x: slotX('a', ex.a_values.length), y: floor - unitH }
-      return { a, b, ex, waiting, slotW, slotX, scale, unitH, yA, yB, step, kBig, label, out, sa }
+      const out = { x: slotX('a', Math.min(ex.a_values.length, sa - 1)), y: floor - unitH }
+      return { a, b, ex, rw, waiting, slotW, slotX, scale, unitH, yA, yB, step, kBig, label, out, sa }
     }
     // the words that belong to the art follow the layout
     const css = (v: number) => `${v * PX}px`
@@ -179,14 +181,13 @@ export function Cage({ person }: { person: Person }) {
     }
 
     let shownPhase: Phase = 'idle'
-    const t0 = performance.now()
-    clock.current = () => (performance.now() - t0) / 1000
-    return run((t) => {
+    return run(() => {
+      const t = FROZEN !== null ? FROZEN / 1000 : clock()
       const p = pull.current, T = p ? t - p.at : -1, land = p?.landAt ?? null, L2 = land === null ? -1 : t - land
       const landed = L2 >= 0.45, fresh = liveRef.current?.cards.find((c) => c.key === exportCard.key)
       const L = layout(landed && fresh ? fresh : exportCard, exportCard)
       place(L)
-      const step = Math.floor(t * 12), waitingNow = p !== null && !p.settled && land === null
+      const step = STILL ? 0 : Math.floor(t * 12), waitingNow = p !== null && !p.settled && land === null
       s.buf.set(bg)
       s.glow(lampX, lampY + 6, narrow ? 50 : 130, [C.void, C.oxblood, C.rust])
       drawCage(s)
@@ -221,11 +222,11 @@ export function Cage({ person }: { person: Person }) {
       s.rect(L.step.x, L.step.y, L.step.w, L.step.h, C.rust)
       digits(s, L.label, L.step.x + Math.floor((L.step.w - digitsW(L.label, L.kBig)) / 2), L.step.y + 4, L.kBig, C.bone, C.void)
       // one column per night; nights pulled live from Sensor Bio are green
-      L.a.forEach((v, i) => column(L.slotX('a', i), v, L, i >= L.ex.a_values.length))
-      L.b.forEach((v, i) => column(L.slotX('b', i), v, L, i >= L.ex.b_values.length))
+      L.a.forEach((v, i) => column(L.slotX('a', i), v, L, L.rw.a_live[i] === true))
+      L.b.forEach((v, i) => column(L.slotX('b', i), v, L, L.rw.b_live[i] === true))
       dashed(L.slotX('a', 0) - 2, L.step.x, L.yA); dashed(L.step.x + L.step.w, L.slotX('b', L.b.length - 1) + L.slotW + 2, L.yB)
       // the night still needed; the pull drops a green one down the tube
-      if (L.waiting && L.a.length <= L.ex.a_values.length) {
+      if (L.waiting && !L.rw.a_live.includes(true) && !L.rw.b_live.includes(true)) {
         s.rect(outX, L.out.y, L.slotW, L.unitH, C.void)
         if (T >= 0 || step % 12 < 9) pellet(s, outX, L.out.y, { w: L.slotW, h: L.unitH, empty: true, ec: C.bone })
       }
@@ -260,7 +261,6 @@ export function Cage({ person }: { person: Person }) {
   }, [person, mainKey])
 
   if (!exportCard || !shownCard || !row) return <p className="loading">No experiments for {person.label} yet.</p>
-  const exportRow = lead(exportCard) as Row
   const [, measure] = shownCard.headline.split(': ')
   const verdict = phase === 'flip' || phase === 'done' ? shownCard.verdict : exportCard.verdict
   const vClass = verdict === 'likely real' && phase === 'done' ? 'vico live' : verdict.startsWith('need') ? 'vico' : 'vico quietv'
@@ -324,7 +324,7 @@ export function Cage({ person }: { person: Person }) {
             <button className="quiet" ref={refs.close} type="button" onClick={() => { setOpen(false); refs.openBtn.current?.focus() }}>Close</button>
           </div>
           <p className="how">
-            {exportRow.n_a} {sideWord(shownCard.a_label)} nights against {exportRow.n_b} {sideWord(shownCard.b_label)} ones. p shuffles the nights between sides; q corrects p for {shownCard.rows.length} measures.
+            {row.n_a} {sideWord(shownCard.a_label)} nights against {row.n_b} {sideWord(shownCard.b_label)} ones. p shuffles the nights between sides; q corrects p for {shownCard.rows.length} measures.
           </p>
           <div className="scroll"><table>
             <thead><tr><th scope="col">Measure</th><th scope="col">{shownCard.a_label}</th><th scope="col">{shownCard.b_label}</th><th scope="col">Gap</th><th scope="col">p</th><th scope="col">q</th><th scope="col">n</th><th scope="col">Verdict</th></tr></thead>
