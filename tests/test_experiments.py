@@ -74,6 +74,7 @@ def test_build_results_end_to_end(tmp_path: Path) -> None:
     deep = next(r for r in workout["rows"] if r["metric"] == "deep_sleep_minutes")
     assert deep["gap"] == 40.0
     assert deep["n_a"] == 3
+    assert (deep["a_values"], deep["b_values"]) == ([90.0, 95.0, 92.0], [50.0, 55.0, 52.0])
     assert workout["headline"].startswith("Workout days: +40 min deep sleep")
     assert p02["cards"] == []  # two nights can't be split into two groups of two
     assert results["room"] == []  # needs at least four people
