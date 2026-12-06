@@ -1,6 +1,6 @@
 // Habits are rules on the nights the band already measured: each night is a hit, a miss, or no data.
 // Nothing is typed in by hand, so progress always matches Sensor Bio's own numbers.
-import type { Card, Night, Person } from './model'
+import type { Card, Night, Person, Row } from './model'
 
 export type Measure =
   | 'bedtime' | 'steps' | 'workout' | 'sleep_score' | 'rem_sleep_minutes' | 'deep_sleep_minutes'
@@ -125,29 +125,65 @@ export function verdictFor(p: number, a: number[], b: number[], alpha = 0.05): s
   return `need ${more} more night${more > 1 ? 's' : ''}`
 }
 
-export type Effect = { metric: string; label: string; unit: string; hitMean: number; missMean: number; nHit: number; nMiss: number; p: number; verdict: string } | null
+// the backend's METRICS (experiments.py): every sleep measure a card compares, with its label and unit
+const SLEEP: Record<string, [string, string]> = {
+  sleep_score: ['sleep score', 'pts'], deep_sleep_minutes: ['deep sleep', 'min'], rem_sleep_minutes: ['REM sleep', 'min'],
+  sleep_latency_minutes: ['time to fall asleep', 'min'], sleep_resting_heart_rate_bpm: ['resting heart rate in sleep', 'bpm'],
+  sleep_avg_hrv_rmssd_ms: ['HRV in sleep', 'ms'], daily_recovery_score: ['recovery score', 'pts'],
+}
 // which finding a habit tests: bedtime habits go with the late/early-bedtime card, and so on
 export const CARD_FOR: Partial<Record<Measure, string>> = { bedtime: 'bedtime', steps: 'active', workout: 'workout' }
-// a sleep measure on nights the habit was kept against nights it wasn't. The measure is the one the matching
-// finding led with (picked by the backend across all measures with FDR control), else sleep score; it is never
-// re-picked here, so a habit can't go fishing. Only habits that aren't sleep itself get this.
-export function effect(nights: Night[], h: Habit, cards: Card[]): Effect {
-  const key = CARD_FOR[h.measure]
-  if (key === undefined) return null
-  const row = cards.find((c) => c.key === key)?.rows[0]
-  const metric = row?.metric ?? 'sleep_score', label = row?.label ?? 'sleep score', unit = row?.unit ?? 'pts'
-  const a: number[] = [], b: number[] = []
+// one sleep measure on kept nights (a) against missed nights (b), in the same shape as a card's row
+function compare(nights: Night[], h: Habit, metric: string, alpha: number): Row | null {
+  const [label, unit] = SLEEP[metric] ?? [metric, '']
+  const a: number[] = [], b: number[] = [], aLive: boolean[] = [], bLive: boolean[] = []
   for (const n of nights) {
     const k = hit(n, h), s = n.values[metric]
     if (k === null || s === undefined) continue
     ;(k ? a : b).push(s)
+    ;(k ? aLive : bLive).push(n.live)
   }
   if (a.length < 2 || b.length < 2) return null
-  // the lead measure was picked from every test on this person's cards, the same family the backend corrects
-  // for with BH; Bonferroni over that family keeps a habit from calling "likely real" what its card doesn't
-  const tests = cards.reduce((n, c) => n + c.rows.length, 0)
-  const p = permutationP(a, b), alpha = 0.05 / (row ? Math.max(1, tests) : 1)
-  return { metric, label, unit, hitMean: mean(a), missMean: mean(b), nHit: a.length, nMiss: b.length, p, verdict: verdictFor(p, a, b, alpha) }
+  const p = permutationP(a, b)
+  return {
+    metric, label, unit, a_mean: mean(a), b_mean: mean(b), gap: mean(a) - mean(b), n_a: a.length, n_b: b.length,
+    a_values: a, b_values: b, a_live: aLive, b_live: bLive, p, needed: nightsNeeded(a, b), q: p, verdict: verdictFor(p, a, b, alpha),
+  }
+}
+// every sleep measure on nights the habit was kept against nights it wasn't, lead measure first. The lead is the
+// one the matching finding led with (picked by the backend across all measures with FDR control), else sleep
+// score; it is never re-picked here, so a habit can't go fishing. Only habits that aren't sleep itself get this.
+export function effect(nights: Night[], h: Habit, cards: Card[]): Row[] {
+  const key = CARD_FOR[h.measure]
+  if (key === undefined) return []
+  const card = cards.find((c) => c.key === key)?.rows[0], leadMetric = card?.metric ?? 'sleep_score'
+  // Bonferroni over every test on the person's cards keeps a habit from calling "likely real" what its card
+  // doesn't. With no card, sleep score was named in advance (one test), and the other measures share 0.05.
+  const tests = cards.reduce((n, c) => n + c.rows.length, 0), others = Object.keys(SLEEP).length
+  const leadAlpha = card ? 0.05 / Math.max(1, tests) : 0.05, restAlpha = card ? leadAlpha : 0.05 / others
+  const lead = compare(nights, h, leadMetric, leadAlpha)
+  if (!lead) return []
+  const rest = Object.keys(SLEEP).filter((m) => m !== leadMetric).flatMap((m) => compare(nights, h, m, restAlpha) ?? [])
+  return [lead, ...rest.sort((x, y) => x.p - y.p)]
+}
+
+// the habit's own record: how often, the longest run, how far off the missed nights were, early vs late
+export type HabitRecord = { hits: number; known: number; best: number; missBy: string | null; halves: { hits: number; known: number }[] | null }
+export function record(nights: Night[], h: Habit): HabitRecord {
+  const marks = nights.flatMap((n) => { const k = hit(n, h); return k === null ? [] : [{ k, v: value(n, h.measure) ?? 0 }] })
+  let best = 0, run = 0
+  for (const x of marks) { run = x.k ? run + 1 : 0; best = Math.max(best, run) }
+  const missed = marks.filter((x) => !x.k).map((x) => x.v), rule = MEASURES[h.measure].rule
+  let missBy: string | null = null
+  if (missed.length && rule !== 'done') {
+    const off = mean(missed.map((v) => Math.abs(v - h.target)))
+    if (rule === 'before') missBy = `on missed nights you went to bed ${Math.round(off * 60)} min after ${clock(h.target)}, on average`
+    else if (h.measure === 'steps') missBy = `missed days fell ${Math.round(off).toLocaleString('en-US')} steps short, on average`
+    else missBy = `missed nights were ${Math.round(off)} ${MEASURES[h.measure].unit} ${rule === 'atLeast' ? 'under' : 'over'} the target, on average`
+  }
+  const count = (xs: typeof marks) => ({ hits: xs.filter((x) => x.k).length, known: xs.length })
+  const mid = Math.floor(marks.length / 2)
+  return { ...count(marks), best, missBy, halves: marks.length >= 4 ? [count(marks.slice(0, mid)), count(marks.slice(mid))] : null }
 }
 
 // --- suggestions from the experiments Lab Rat already found in this person's data

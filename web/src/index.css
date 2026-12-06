@@ -130,6 +130,11 @@ a:focus-visible, button:focus-visible { outline: var(--px) solid var(--color-liv
 .mchart .pt.kept { fill: var(--color-ember); stroke: var(--color-oxblood); stroke-width: 2; }
 .mchart .pt.missed { fill: var(--color-oxblood); stroke: var(--color-ember); stroke-width: 3; }
 .mchart .hit-area { fill: transparent; }
+.habit-detail .strip { margin-top: var(--space-2); }
+.record { list-style: none; padding: 0; margin: var(--space-2) 0; display: grid; gap: 6px; font-size: 17px; }
+.record li::before { content: '· '; color: var(--color-ember); }
+.habit-detail details { margin: var(--space-1) 0; max-width: 640px; }
+.habit-detail summary { cursor: pointer; font: 400 18px/1 var(--font-display); padding: var(--space-1) 0; min-height: 44px; display: flex; align-items: center; }
 .says { font-size: 19px; line-height: 1.5; margin-top: var(--space-2); max-width: 70ch; }
 .chip { display: inline-block; font: 600 18px/1 var(--font-display); background: var(--color-ink); color: var(--color-bg); padding: 6px 10px; }
 .legend { margin-top: var(--space-2); display: flex; align-items: center; gap: var(--space-1); flex-wrap: wrap; }

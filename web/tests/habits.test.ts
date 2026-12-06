@@ -1,0 +1,52 @@
+// The habit detail's numbers: run with `node --test tests/` (Node strips the types).
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { effect, record } from '../src/habits.ts'
+import type { Habit } from '../src/habits.ts'
+import { moreNights } from '../src/model.ts'
+import type { Card, Night, Row } from '../src/model.ts'
+
+const night = (day: string, steps: number | null, rem?: number, live = false): Night => ({
+  day, onset_h: 12, values: rem === undefined ? {} : { rem_sleep_minutes: rem }, steps, workout: false, live,
+})
+const steps: Habit = { id: 'h1', name: 'Active day', measure: 'steps', target: 8000 }
+
+test('record counts kept nights, the longest run, the shortfall and both halves', () => {
+  const nights = [night('d1', 9000), night('d2', 9500), night('d3', 7000), night('d4', null), night('d5', 8500), night('d6', 6000)]
+  const r = record(nights, steps)
+  assert.equal(r.hits, 3)
+  assert.equal(r.known, 5) // the night with no steps is neither kept nor missed
+  assert.equal(r.best, 2)
+  assert.equal(r.missBy, 'missed days fell 1,500 steps short, on average')
+  assert.deepEqual(r.halves, [{ hits: 2, known: 2 }, { hits: 1, known: 3 }])
+})
+
+test('record has no halves under four nights and no shortfall for a workout habit', () => {
+  const r = record([night('d1', 9000), night('d2', 7000)], { id: 'h2', name: 'Work out', measure: 'workout', target: 1 })
+  assert.equal(r.halves, null)
+  assert.equal(r.missBy, null) // every night here has workout: false, so all are missed, but a workout has no distance
+})
+
+test('effect leads with the finding card measure and keeps each night on its side', () => {
+  const card: Card = { key: 'active', a_label: 'Active days', b_label: 'Quiet days', headline: '', verdict: '', rows: [{ metric: 'rem_sleep_minutes' } as Row] }
+  const nights = [night('d1', 9000, 100), night('d2', 9100, 110), night('d3', 9200, 120, true), night('d4', 5000, 60), night('d5', 5100, 70), night('d6', 5200, 80)]
+  const rows = effect(nights, steps, [card])
+  assert.equal(rows.length, 1) // no other sleep measure has two nights on each side
+  const lead = rows[0]
+  assert.ok(lead)
+  assert.equal(lead.metric, 'rem_sleep_minutes')
+  assert.equal(lead.label, 'REM sleep')
+  assert.deepEqual([lead.n_a, lead.n_b, lead.a_mean, lead.b_mean], [3, 3, 110, 70])
+  assert.deepEqual(lead.a_live, [false, false, true])
+  assert.notEqual(lead.verdict, 'likely real') // 3 against 3 can't get under the corrected threshold
+})
+
+test('effect has nothing to compare for a habit that is a sleep measure itself', () => {
+  assert.deepEqual(effect([night('d1', 9000, 100)], { id: 'h3', name: 'Good night', measure: 'sleep_score', target: 80 }, []), [])
+})
+
+test('moreNights names what each side lacks, and nothing when both have enough', () => {
+  const row = { needed: 5, n_a: 3, n_b: 4 } as Row
+  assert.equal(moreNights(row, 'kept', 'missed'), 'About 2 more kept nights and 1 more missed night')
+  assert.equal(moreNights({ needed: 2, n_a: 3, n_b: 3 } as Row, 'kept', 'missed'), null)
+})

@@ -1,24 +1,33 @@
 import { CARD_FOR, habitFor } from '../habits'
 import type { Habit } from '../habits'
-import { ordered, sideWord, signed } from '../model'
+import { moreNights, ordered, sideWord, signed } from '../model'
 import type { Card, Person, Row, RoomRow } from '../model'
 
 // what a verdict means, in a sentence a first-time visitor can read; "need" names the nights each side lacks
 function explain(c: Card, a: string, b: string): string {
-  const row = c.rows[0]
+  const row = c.rows[0], need = row && c.verdict.startsWith('need') ? moreNights(row, a, b) : null
   if (c.key === 'break' && c.verdict !== 'likely real') return "The break is over, so this one can't collect more nights. Read it as a hint, not an answer."
   if (c.verdict === 'likely real') return 'Unlikely to be chance: it held up in a test that shuffles your nights.'
-  if (c.verdict.startsWith('need') && row?.needed != null) {
-    const target = Math.max(row.needed, 3)
-    const more = (n: number, word: string) => (target > n ? [`${target - n} more ${word} night${target - n === 1 ? '' : 's'}`] : [])
-    return `About ${[...more(row.n_a, a), ...more(row.n_b, b)].join(' and ')} and Lab Rat can tell whether it's real.`
-  }
+  if (need) return `${need} and Lab Rat can tell whether it's real.`
   if (c.verdict.startsWith('too noisy')) return 'Your nights swing too much to tell with this many. Keep wearing the band.'
   return 'No difference so far.'
 }
 
+// every measure the comparison tested, folded away: the two averages and each one's verdict
+export function MeasuresTable({ rows, a, b }: { rows: Row[]; a: string; b: string }) {
+  return (
+    <details>
+      <summary>All {rows.length} measures</summary>
+      <table className="row-table">
+        <thead><tr><th scope="col">Measure</th><th scope="col">{a}</th><th scope="col">{b}</th><th scope="col">Verdict</th></tr></thead>
+        <tbody>{rows.map((r) => <tr key={r.metric}><th scope="row">{r.label}</th><td>{Math.round(r.a_mean)} {r.unit}</td><td>{Math.round(r.b_mean)} {r.unit}</td><td>{r.verdict}</td></tr>)}</tbody>
+      </table>
+    </details>
+  )
+}
+
 // each night as a dot on one shared scale: the top row is the finding's side, the bottom row the rest
-function Strip({ row, a, b }: { row: Row; a: string; b: string }) {
+export function Strip({ row, a, b }: { row: Row; a: string; b: string }) {
   const W = 380, H = 84, L = 104, R = 12, all = [...row.a_values, ...row.b_values]
   let lo = Math.min(...all), hi = Math.max(...all)
   if (hi - lo < 1e-9) { lo -= 1; hi += 1 }
@@ -64,13 +73,7 @@ export function Findings({ person, room, habits, onTrack }: { person: Person; ro
             {row && <Strip row={row} a={a} b={b} />}
             <p className="verdict"><span className="chip">{c.verdict}</span> {explain(c, a, b)}</p>
             {room1 && <p className="fine room">{room1}</p>}
-            <details>
-              <summary>All {c.rows.length} measures</summary>
-              <table className="row-table">
-                <thead><tr><th scope="col">Measure</th><th scope="col">{a}</th><th scope="col">{b}</th><th scope="col">Verdict</th></tr></thead>
-                <tbody>{c.rows.map((r) => <tr key={r.metric}><th scope="row">{r.label}</th><td>{Math.round(r.a_mean)} {r.unit}</td><td>{Math.round(r.b_mean)} {r.unit}</td><td>{r.verdict}</td></tr>)}</tbody>
-              </table>
-            </details>
+            <MeasuresTable rows={c.rows} a={a} b={b} />
             {next && <button className="btn small" type="button" onClick={() => onTrack(next)}>Track it as a habit</button>}
             {tracked && <p className="fine">In your habits below.</p>}
           </li>

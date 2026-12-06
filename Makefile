@@ -15,6 +15,7 @@ lint:
 
 test:
 	uv run pytest -q
+	cd web && node --test tests/*.test.ts
 
 check: lint test
 

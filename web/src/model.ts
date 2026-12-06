@@ -69,3 +69,12 @@ export const unitLabel = (row: Row): string => SHORT[row.metric] ?? `${row.unit}
 export const sideWord = (label: string): string => (label.split(' ')[0] ?? label).toLowerCase()
 
 export const fmt = (v: number, d = 1): string => (Math.round(v * 10 ** d) / 10 ** d).toFixed(d)
+
+// "About 2 more late nights and 1 more early night": what each side lacks before Lab Rat can tell
+export function moreNights(row: Row, a: string, b: string): string | null {
+  if (row.needed == null) return null
+  const target = Math.max(row.needed, 3)
+  const more = (n: number, word: string) => (target > n ? [`${target - n} more ${word} night${target - n === 1 ? '' : 's'}`] : [])
+  const parts = [...more(row.n_a, a), ...more(row.n_b, b)]
+  return parts.length ? `About ${parts.join(' and ')}` : null
+}

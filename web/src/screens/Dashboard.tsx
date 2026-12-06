@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react'
 import { PixelRat } from '../art/PixelRat'
-import { MEASURES, effect, formatValue, load, nightName, progress, save, targetText, value } from '../habits'
+import { MEASURES, effect, formatValue, load, nightName, progress, record, save, targetText, value } from '../habits'
 import type { Habit, Measure } from '../habits'
+import { moreNights } from '../model'
 import type { Night, Person, Refresh, RoomRow } from '../model'
 import { MeasureChart, NightDots, Sparkline } from './charts'
-import { Findings } from './Findings'
+import { Findings, MeasuresTable, Strip } from './Findings'
 import { HabitEditor } from './HabitEditor'
 
 // what the band measured, in the order people read a sleep report
@@ -106,7 +107,8 @@ export function Dashboard({ person, people, room, onSwitch, onSynced }: {
           {habits.length === 0 && <p className="empty">No habits yet. Add one, like "in bed by 00:30", and Lab Rat checks every night the band measured.</p>}
           <ul className="habits">
             {habits.map((h) => {
-              const pr = progress(nights, h), fx = effect(nights, h, person.cards), isOpen = open === h.id
+              const pr = progress(nights, h), rec = record(nights, h), rows = effect(nights, h, person.cards), fx = rows[0], isOpen = open === h.id
+              const need = fx && fx.verdict.startsWith('need') ? moreNights(fx, 'kept', 'missed') : null
               return (
                 <li key={h.id} className={isOpen ? 'habit open' : 'habit'}>
                   <div className="habit-row">
@@ -127,11 +129,20 @@ export function Dashboard({ person, people, room, onSwitch, onSynced }: {
                       <p className="says">
                         <b>What the band says: </b>
                         {fx
-                          ? <>on the {fx.nHit} nights you kept it, {fx.label} averaged <b>{Math.round(fx.hitMean)} {fx.unit}</b>; on the other {fx.nMiss}, <b>{Math.round(fx.missMean)} {fx.unit}</b>. Lab Rat's verdict: <span className="chip">{fx.verdict}</span></>
+                          ? <>on the {fx.n_a} nights you kept it, {fx.label} averaged <b>{Math.round(fx.a_mean)} {fx.unit}</b>; on the other {fx.n_b}, <b>{Math.round(fx.b_mean)} {fx.unit}</b>. Lab Rat's verdict: <span className="chip">{fx.verdict}</span>{need ? ` ${need} and Lab Rat can tell whether it's real.` : ''}</>
                           : MEASURES[h.measure].rule === 'done' || ['bedtime', 'steps'].includes(h.measure)
                             ? 'needs at least two kept and two missed nights before it can compare your sleep.'
-                            : `kept on ${pr.hits} of the ${pr.known} nights the band measured.`}
+                            : 'this habit is a sleep measure itself, so Lab Rat counts how often you hit it instead of comparing your sleep on kept and missed nights.'}
                       </p>
+                      {fx && <Strip row={fx} a="kept" b="missed" />}
+                      <ul className="record">
+                        <li>Kept on <b>{rec.hits} of {rec.known}</b> nights with data{rec.known ? ` (${Math.round((100 * rec.hits) / rec.known)}%)` : ''}</li>
+                        <li>Longest run: <b>{rec.best} night{rec.best === 1 ? '' : 's'}</b> in a row</li>
+                        {rec.missBy && <li>{rec.missBy[0]?.toUpperCase()}{rec.missBy.slice(1)}</li>}
+                        {rec.halves && <li>Earlier nights: kept {rec.halves[0]?.hits} of {rec.halves[0]?.known}. Later nights: kept {rec.halves[1]?.hits} of {rec.halves[1]?.known}</li>}
+                      </ul>
+                      {rows.length > 0 && <MeasuresTable rows={rows} a="kept" b="missed" />}
+                      <p className="fine">Kept nights can differ in other ways too, like weekends or travel. Band differences, not causes.</p>
                     </div>
                   )}
                 </li>
