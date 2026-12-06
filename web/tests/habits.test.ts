@@ -1,7 +1,7 @@
 // The habit detail's numbers: run with `node --test tests/` (Node strips the types).
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { effect, indicators, record } from '../src/habits.ts'
+import { effect, indicators, pastDays, record, spread } from '../src/habits.ts'
 import type { Habit } from '../src/habits.ts'
 import { moreNights } from '../src/model.ts'
 import type { Card, Night, Row } from '../src/model.ts'
@@ -69,4 +69,17 @@ test('indicators put the clearest gap first and read better or worse the way the
 test('a gap that rounds to zero is little even when the nights barely swing', () => {
   const [ind] = indicators([{ metric: 'sleep_latency_minutes', label: '', unit: 'min', a_values: [1, 1.02], b_values: [1, 1], gap: 0.01 } as Row])
   assert.equal(ind?.strength, 'little')
+})
+
+test('pastDays counts calendar days back from the latest night, so skipped nights shrink the window', () => {
+  const nights = [night('2026-11-20', 1), night('2026-11-27', 2), night('2026-11-30', 3), night('2026-12-03', 4)]
+  assert.deepEqual(pastDays(nights, 7).map((n) => n.day), ['2026-11-27', '2026-11-30', '2026-12-03'])
+  assert.deepEqual(pastDays(nights, 1).map((n) => n.day), ['2026-12-03'])
+  assert.equal(pastDays(nights, 30).length, 4)
+  assert.deepEqual(pastDays([], 7), [])
+})
+
+test('spread averages only the nights that have the measure', () => {
+  assert.deepEqual(spread([night('d1', 6000), night('d2', null), night('d3', 9000)], 'steps'), { avg: 7500, lo: 6000, hi: 9000, n: 2 })
+  assert.equal(spread([night('d1', null)], 'steps'), null)
 })

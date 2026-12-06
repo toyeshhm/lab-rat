@@ -242,3 +242,18 @@ function isHabit(x: unknown): x is Habit {
   const h = x as Record<string, unknown>
   return typeof h['id'] === 'string' && typeof h['name'] === 'string' && typeof h['target'] === 'number' && Number.isFinite(h['target']) && typeof h['measure'] === 'string' && Object.hasOwn(MEASURES, h['measure'])
 }
+
+// the nights in the `days` calendar days ending on the latest night (the band can skip nights, so this can be fewer than `days`)
+export function pastDays(nights: Night[], days: number): Night[] {
+  const last = nights.at(-1)
+  if (!last) return []
+  const end = Date.parse(last.day)
+  return nights.filter((n) => end - Date.parse(n.day) < days * 864e5)
+}
+
+// one measure across some nights: its average, lowest and highest, over the nights that have it
+export function spread(nights: Night[], m: Measure): { avg: number; lo: number; hi: number; n: number } | null {
+  const vs = nights.map((x) => value(x, m)).filter((v): v is number => v !== null)
+  if (vs.length === 0) return null
+  return { avg: vs.reduce((a, b) => a + b, 0) / vs.length, lo: Math.min(...vs), hi: Math.max(...vs), n: vs.length }
+}

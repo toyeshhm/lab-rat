@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { PixelRat } from '../art/PixelRat'
-import { MEASURES, effect, formatValue, indicators, load, nightName, progress, record, save, targetText, value } from '../habits'
+import { MEASURES, effect, formatValue, indicators, load, nightName, pastDays, progress, record, save, spread, targetText, value } from '../habits'
 import type { Habit, Measure } from '../habits'
 import type { Night, Person, Refresh, RoomRow } from '../model'
 import { MeasureChart, NightDots, Sparkline } from './charts'
@@ -11,6 +11,8 @@ import { HabitEditor } from './HabitEditor'
 // what the band measured, in the order people read a sleep report
 const TILES: Measure[] = ['sleep_score', 'rem_sleep_minutes', 'deep_sleep_minutes', 'bedtime', 'sleep_resting_heart_rate_bpm', 'sleep_avg_hrv_rmssd_ms', 'daily_recovery_score', 'steps']
 const TILE_LABEL: Partial<Record<Measure, string>> = { bedtime: 'Bedtime', steps: 'Steps that day' }
+// last night alone, or an average over the past week or month of nights
+const SPANS = [{ days: 1, label: 'Last night', head: 'Last night' }, { days: 7, label: 'Past 7 days', head: 'Your past 7 days' }, { days: 30, label: 'Past 30 days', head: 'Your past 30 days' }]
 
 function vsAverage(m: Measure, nights: Night[], last: Night): string {
   const v = value(last, m), others = nights.filter((n) => n !== last).map((n) => value(n, m)).filter((x): x is number => x !== null)
@@ -24,6 +26,12 @@ function vsAverage(m: Measure, nights: Night[], last: Night): string {
   return Math.abs(d) < (m === 'steps' ? 250 : 1) ? 'same as your average' : `${size}${unit} ${d > 0 ? 'above' : 'below'} your average`
 }
 
+// "47 to 100 pts", with the unit said once
+function range(m: Measure, lo: number, hi: number): string {
+  const a = formatValue(m, lo), u = ` ${MEASURES[m].unit}`
+  return `${MEASURES[m].unit && a.endsWith(u) ? a.slice(0, -u.length) : a} to ${formatValue(m, hi)}`
+}
+
 // Logged-in home: last night's numbers from the band, then every habit with its progress at a glance.
 export function Dashboard({ person, people, room, onSwitch, onSynced }: {
   person: Person; people: Person[]; room: RoomRow[]; onSwitch: (label: string) => void; onSynced: (label: string, d: Refresh) => void
@@ -32,9 +40,11 @@ export function Dashboard({ person, people, room, onSwitch, onSynced }: {
   const [editing, setEditing] = useState<Habit | 'new' | null>(null)
   const [open, setOpen] = useState<string | null>(null)
   const [sync, setSync] = useState<{ busy: boolean; text: string }>({ busy: false, text: '' })
+  const [days, setDays] = useState(1)
   useEffect(() => { save(person.label, habits) }, [person.label, habits])
 
   const nights = person.timeline, last = nights.at(-1)
+  const span = SPANS.find((x) => x.days === days) ?? SPANS[0], shown = pastDays(nights, days), first = shown[0]
 
   const pull = () => {
     setSync({ busy: true, text: 'Asking Sensor Bio for nights since the export…' })
@@ -71,19 +81,25 @@ export function Dashboard({ person, people, room, onSwitch, onSynced }: {
       <main className="dash">
         <section aria-labelledby="last-h">
           <div className="sec-head">
-            <h1 id="last-h">Last night</h1>
-            <p className="fine">{last ? `${nightName(last.day)}, from your Sensor Bio band · ${nights.length} nights in all` : 'No nights from the band yet.'}</p>
+            <h1 id="last-h">{span?.head}</h1>
+            <div className="spans" role="group" aria-label="Show">
+              {SPANS.map((x) => <button key={x.days} type="button" aria-pressed={x.days === days} onClick={() => setDays(x.days)}>{x.label}</button>)}
+            </div>
           </div>
+          <p className="fine span-note">{!last || !first ? 'No nights from the band yet.'
+            : days === 1 ? `${nightName(last.day)}, from your Sensor Bio band · ${nights.length} nights in all`
+            : `Average of the ${shown.length} night${shown.length > 1 ? 's' : ''} the band measured, ${nightName(first.day)} to ${nightName(last.day)}${shown.length === nights.length ? ', every night it has' : ''}`}</p>
           {last && (
             <ul className="tiles">
               {TILES.map((m) => {
-                const v = value(last, m), series = nights.map((n) => value(n, m))
+                const name = TILE_LABEL[m] ?? MEASURES[m].label, series = shown.map((n) => value(n, m)), s = spread(shown, m)
                 return (
                   <li key={m} className="tile">
-                    <h3>{TILE_LABEL[m] ?? MEASURES[m].label}</h3>
-                    <p className="big">{formatValue(m, v)}</p>
-                    <p className="vs">{vsAverage(m, nights, last)}</p>
-                    <Sparkline values={series} label={`${TILE_LABEL[m] ?? MEASURES[m].label}, last ${series.length} nights`} />
+                    <h3>{name}</h3>
+                    <p className="big">{days === 1 ? formatValue(m, value(last, m)) : formatValue(m, s?.avg ?? null)}</p>
+                    <p className="vs">{days === 1 ? vsAverage(m, nights, last)
+                      : s && s.n > 1 ? `${range(m, s.lo, s.hi)} over ${s.n} nights` : s ? 'one night so far' : ''}</p>
+                    <Sparkline values={days === 1 ? nights.map((n) => value(n, m)) : series} label={`${name}, ${days === 1 ? `last ${nights.length} nights` : span?.label.toLowerCase()}`} />
                   </li>
                 )
               })}

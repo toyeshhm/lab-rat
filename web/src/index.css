@@ -98,6 +98,11 @@ a:focus-visible, button:focus-visible { outline: var(--px) solid var(--color-liv
 .dash section + section { margin-top: var(--space-5); }
 .sec-head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-2); flex-wrap: wrap; margin-bottom: var(--space-3); }
 .dash h1, .dash h2 { font-size: 40px; }
+.spans { display: flex; gap: var(--space-1); flex-wrap: wrap; }
+.spans button { font: 400 20px/1 var(--font-display); color: var(--color-ink); background: none; border: var(--px) solid var(--color-rust); min-height: 44px; padding: 0 var(--space-2); cursor: pointer; }
+.spans button:hover { border-color: var(--color-ember); }
+.spans button[aria-pressed="true"] { background: var(--color-ink); color: var(--color-bg); border-color: var(--color-ink); }
+.span-note { margin: calc(var(--space-2) * -1) 0 var(--space-3); }
 .tiles { list-style: none; display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--space-2); }
 .tile { background: var(--color-oxblood); padding: var(--space-2) var(--space-3); color: var(--color-ink); }
 .tile h3 { font: 400 20px/1.1 var(--font-display); color: #e2d4c3; }
@@ -232,6 +237,7 @@ a:focus-visible, button:focus-visible { outline: var(--px) solid var(--color-liv
   .steps { grid-template-columns: 1fr; gap: var(--space-3); }
   .site section h2, .dash h1, .dash h2 { font-size: 30px; }
   .tile .big { font-size: 30px; }
+  .spans { width: 100%; flex-wrap: nowrap; } .spans button { flex: 1; font-size: 16px; padding: 0 4px; white-space: nowrap; }
   .habit-row { padding: var(--space-2); gap: var(--space-2); }
   .habit-act { grid-column: 1 / -1; }
   .dots { flex-wrap: wrap; }
