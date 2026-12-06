@@ -16,6 +16,7 @@ cp .env.example .env        # add SENSORBIO_API_KEY (platform.sensorbio.com -> D
 make prep                   # Sensor Bio export -> data/results.json
 make api                    # http://127.0.0.1:8000
 make web                    # http://localhost:5173
+make deploy                 # https://lab-rat.vercel.app (results.json only; the live pull needs this machine)
 ```
 
 `make prep` looks for the daily export (the one with `sleep_and_scores/`, `workouts/` and `activity/`) in `~/Downloads`. Point it elsewhere with `make prep DAILY=<dir>`. The Thanksgiving break is the evenings of Nov 25-29 by default; change it with `uv run python -m labrat.prep --daily <dir> --break 2026-11-25:2026-11-29`.

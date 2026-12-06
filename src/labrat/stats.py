@@ -5,6 +5,11 @@ Groups here are 2 to 11 nights, so nothing assumes a normal distribution:
 - sign_flip_p: two-sided test that per-person differences average to zero (room-wide cards).
 - bh_adjust: Benjamini-Hochberg, because every card tests many metrics at once.
 - nights_needed: nights per side to detect the observed gap at 80% power, alpha 0.05.
+
+The shuffle treats nights as exchangeable. On the real export (Nov 24-Dec 4, 14 people with
+5+ back-to-back nights) one night barely predicts the next: mean lag-1 correlation per measure
+runs -0.20 to +0.09. So whole-night shuffles stand; block shuffles would throw away most splits
+of groups this small. Recheck this if longer runs of nights arrive.
 """
 
 import itertools

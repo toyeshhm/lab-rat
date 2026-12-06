@@ -1,121 +1,51 @@
 import { useEffect, useState } from 'react'
+import { nearness, ordered } from './model'
+import type { Person, Refresh, Results } from './model'
+import { Dashboard } from './screens/Dashboard'
+import { Landing } from './screens/Landing'
 
-// Shapes written by src/labrat/experiments.py (build_results) and served at GET /api/results.
-type Row = {
-  metric: string
-  label: string
-  unit: string
-  a_mean: number
-  b_mean: number
-  gap: number
-  n_a: number
-  n_b: number
-  verdict: string
+// two screens on the hash: #/ the landing page, #/app/P04 that person's dashboard
+type Route = { name: 'landing' } | { name: 'app'; label: string | null }
+function parse(hash: string): Route {
+  const app = /^#\/app(?:\/(P\d{2}))?$/.exec(hash)
+  return app ? { name: 'app', label: app[1] ?? null } : { name: 'landing' }
 }
-type Card = { key: string; a_label: string; b_label: string; headline: string; verdict: string; rows: Row[] }
-type Person = { label: string; nights: number; cards: Card[] }
-type RoomRow = { key: string; headline: string; b_label: string; people: number; same_direction: number; verdict: string }
-type Results = { people: Person[]; room: RoomRow[] }
-
-const tone = (verdict: string): string =>
-  verdict === 'likely real' ? 'real' : verdict.startsWith('need') ? 'wait' : 'none'
-
-function Verdict({ text }: { text: string }) {
-  return <span className={`verdict ${tone(text)}`}>{text}</span>
-}
-
-function ResultCard({ card }: { card: Card }) {
-  const [open, setOpen] = useState(false)
-  return (
-    <article className={open ? 'card open' : 'card'}>
-      <h3>{card.headline}</h3>
-      <p className="muted">compared with {card.b_label}</p>
-      <Verdict text={card.verdict} />
-      <button className="link" onClick={() => setOpen(!open)} aria-expanded={open}>
-        {open ? 'Hide' : 'Show'} all {card.rows.length} measures
-      </button>
-      {open && (
-        <table>
-          <thead>
-            <tr><th>Measure</th><th>{card.a_label}</th><th>{card.b_label}</th><th>Verdict</th></tr>
-          </thead>
-          <tbody>
-            {card.rows.map((r) => (
-              <tr key={r.metric}>
-                <td>{r.label}</td>
-                <td>{r.a_mean} {r.unit} <span className="muted">({r.n_a} nights)</span></td>
-                <td>{r.b_mean} {r.unit} <span className="muted">({r.n_b} nights)</span></td>
-                <td><Verdict text={r.verdict} /></td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      )}
-    </article>
-  )
-}
+const LAST = 'labrat.person'
 
 export default function App() {
   const [results, setResults] = useState<Results | null>(null)
   const [error, setError] = useState<string | null>(null)
-  const [who, setWho] = useState<string>('')
+  const [route, setRoute] = useState<Route>(() => parse(location.hash))
+
+  useEffect(() => {
+    const onHash = () => { setRoute(parse(location.hash)); scrollTo(0, 0) }
+    addEventListener('hashchange', onHash)
+    return () => removeEventListener('hashchange', onHash)
+  }, [])
 
   useEffect(() => {
     fetch('/api/results')
       .then(async (r) => {
-        if (!r.ok) throw new Error(`${r.status}: ${(await r.json() as { detail: string }).detail}`)
-        return r.json() as Promise<Results>
+        if (!r.ok) throw new Error(`${r.status}: ${((await r.json()) as { detail: string }).detail}`)
+        return (await r.json()) as Results
       })
-      .then((data) => {
-        setResults(data)
-        setWho(data.people.find((p) => p.cards.length > 0)?.label ?? '')
-      })
+      .then(setResults)
       .catch((e: unknown) => setError(e instanceof Error ? e.message : String(e)))
   }, [])
 
-  const person = results?.people.find((p) => p.label === who)
+  const logIn = () => { location.hash = '#/app' }
+  if (route.name === 'landing') return <Landing onLogIn={logIn} />
+  if (error) return <p className="loading" role="alert">Couldn't load your nights: {error}</p>
+  if (!results) return <p className="loading" role="status">Opening your dashboard…</p>
 
-  return (
-    <main>
-      <header>
-        <h1>Lab Rat</h1>
-        <p className="muted">The experiments already hiding in your Sensor Bio data, judged honestly.</p>
-      </header>
-      {error && <p role="alert">Couldn't load results: {error}</p>}
-      {results && (
-        <>
-          <section aria-labelledby="you">
-            <h2 id="you">
-              Your experiments{' '}
-              <select value={who} onChange={(e) => setWho(e.target.value)} aria-label="Person">
-                {results.people.filter((p) => p.cards.length > 0).map((p) => (
-                  <option key={p.label} value={p.label}>{p.label}</option>
-                ))}
-              </select>
-            </h2>
-            {person && <p className="muted">{person.nights} nights measured by the band</p>}
-            <div className="cards">
-              {person?.cards.map((c) => <ResultCard key={c.key} card={c} />)}
-            </div>
-          </section>
-          <section aria-labelledby="room">
-            <h2 id="room">Across the room</h2>
-            <p className="muted">Each person compared with themselves, then pooled.</p>
-            <ul className="room">
-              {results.room.slice(0, 6).map((r) => (
-                <li key={r.headline}>
-                  <strong>{r.headline}</strong> vs {r.b_label}
-                  <span className="muted"> · same direction for {r.same_direction} of {r.people}</span>{' '}
-                  <Verdict text={r.verdict} />
-                </li>
-              ))}
-            </ul>
-          </section>
-        </>
-      )}
-      <footer className="muted">
-        Differences measured by the band, not causes. People are shown as P01, P02 and so on. Not medical advice.
-      </footer>
-    </main>
-  )
+  // people with enough nights to track; the demo opens on the last one viewed, else the clearest story
+  const people = results.people.filter((p) => p.timeline.length >= 3)
+  const closest = (p: Person) => nearness(ordered(p.cards)[0]?.verdict ?? '')
+  const fallback = localStorage.getItem(LAST) ?? [...people].sort((a, b) => closest(a) - closest(b))[0]?.label
+  const person = people.find((p) => p.label === (route.label ?? fallback)) ?? people[0]
+  if (!person) return <p className="loading">No one has enough nights yet.</p>
+  const choose = (label: string) => { localStorage.setItem(LAST, label); location.hash = `#/app/${label}` }
+  // a sync replaces that person's nights in App, so switching away and back keeps them
+  const synced = (label: string, d: Refresh) => setResults((r) => r && { ...r, people: r.people.map((p) => (p.label === label ? { ...p, cards: d.cards, timeline: d.timeline, nights: d.nights } : p)) })
+  return <Dashboard key={person.label} person={person} people={people} onSwitch={choose} onSynced={synced} />
 }

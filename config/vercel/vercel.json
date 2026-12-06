@@ -1,0 +1,5 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "rewrites": [{ "source": "/api/results", "destination": "/results.json" }],
+  "headers": [{ "source": "/results.json", "headers": [{ "key": "Cache-Control", "value": "public, max-age=300" }] }]
+}

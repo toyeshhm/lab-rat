@@ -1,7 +1,7 @@
 DL ?= $(HOME)/Downloads
 DAILY ?= $(firstword $(wildcard $(DL)/5e860c94*))
 
-.PHONY: setup lint test check prep api web
+.PHONY: setup lint test check prep api web deploy
 
 setup:
 	uv sync
@@ -27,3 +27,7 @@ api:
 
 web:
 	cd web && npm run dev
+
+# Static site + results.json on Vercel; the export, private.json and the key stay here
+deploy:
+	scripts/deploy.sh
