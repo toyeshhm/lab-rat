@@ -1,0 +1,274 @@
+"""Find the experiments already hiding in someone's nights, and score each one honestly.
+
+A night belongs to the evening it started: a workout on Tuesday is judged by Tuesday night's sleep.
+Every number is "measured by the band"; cards describe differences, never causes.
+"""
+
+import csv
+import statistics
+from collections import defaultdict
+from dataclasses import dataclass
+from datetime import date, datetime, timedelta
+from pathlib import Path
+from typing import TypedDict
+
+from labrat import stats
+
+METRICS: dict[str, tuple[str, str]] = {
+    "sleep_score": ("sleep score", "pts"),
+    "deep_sleep_minutes": ("deep sleep", "min"),
+    "rem_sleep_minutes": ("REM sleep", "min"),
+    "sleep_latency_minutes": ("time to fall asleep", "min"),
+    "sleep_resting_heart_rate_bpm": ("resting heart rate in sleep", "bpm"),
+    "sleep_avg_hrv_rmssd_ms": ("HRV in sleep", "ms"),
+    "daily_recovery_score": ("recovery score", "pts"),
+}
+MIN_PER_SIDE = 2
+MIN_PEOPLE_FOR_ROOM = 4
+MIN_PEOPLE_FOR_ROOM_REAL = 5
+
+
+class Card(TypedDict):
+    key: str
+    a_label: str
+    b_label: str
+    headline: str
+    verdict: object
+    rows: list[dict[str, object]]
+
+
+class PersonResult(TypedDict):
+    label: str
+    nights: int
+    cards: list[Card]
+
+
+class Results(TypedDict):
+    people: list[PersonResult]
+    room: list[dict[str, object]]
+
+
+@dataclass(frozen=True)
+class Night:
+    day: date  # the evening the night started
+    onset_h: float  # bedtime as hours after noon, so 23:00 and 01:00 compare correctly
+    values: dict[str, float]
+
+
+@dataclass(frozen=True)
+class Experiment:
+    key: str
+    a_label: str
+    b_label: str
+    a: list[Night]
+    b: list[Night]
+
+
+def load_nights(sleep_csv: Path) -> list[Night]:
+    main: dict[str, dict[str, str]] = {}
+    with sleep_csv.open() as f:
+        for row in csv.DictReader(f):
+            if not row["sleep_onset_time"]:
+                continue
+            best = main.get(row["date"])
+            if best is None or float(row["total_time_in_bed_minutes"] or 0) > float(
+                best["total_time_in_bed_minutes"] or 0
+            ):
+                main[row["date"]] = row  # longest sleep per wake date; naps lose
+    nights = []
+    for wake, row in sorted(main.items()):
+        onset = datetime.fromisoformat(row["sleep_onset_time"])
+        nights.append(
+            Night(
+                day=datetime.strptime(wake, "%Y%m%d").date() - timedelta(days=1),  # noqa: DTZ007
+                onset_h=(onset.hour + onset.minute / 60 - 12) % 24,
+                values={m: float(row[m]) for m in METRICS if row.get(m)},
+            )
+        )
+    return nights
+
+
+def workout_days(path: Path) -> set[date]:
+    if not path.exists():
+        return set()
+    with path.open() as f:
+        return {
+            datetime.strptime(r["date"], "%Y%m%d").date()  # noqa: DTZ007
+            for r in csv.DictReader(f)
+            if r["category"] == "general_cardio"  # spot checks and meditations aren't workouts
+        }
+
+
+def steps_by_day(path: Path) -> dict[date, int]:
+    steps: dict[date, int] = defaultdict(int)
+    if path.exists():
+        with path.open() as f:
+            for r in csv.DictReader(f):
+                steps[datetime.strptime(r["date"], "%Y%m%d").date()] += int(float(r["steps"] or 0))  # noqa: DTZ007
+    return dict(steps)
+
+
+def _split(
+    key: str, a_label: str, b_label: str, a: list[Night], b: list[Night]
+) -> list[Experiment]:
+    return [Experiment(key, a_label, b_label, a, b)] if min(len(a), len(b)) >= MIN_PER_SIDE else []
+
+
+def find_experiments(
+    nights: list[Night], workouts: set[date], steps: dict[date, int], break_days: tuple[date, date]
+) -> list[Experiment]:
+    found = _split(
+        "workout",
+        "Workout days",
+        "rest days",
+        [n for n in nights if n.day in workouts],
+        [n for n in nights if n.day not in workouts],
+    )
+    stepped = [n for n in nights if n.day in steps]
+    if stepped:
+        mid = statistics.median(steps[n.day] for n in stepped)
+        found += _split(
+            "active",
+            "Active days",
+            "quiet days",
+            [n for n in stepped if steps[n.day] >= mid],
+            [n for n in stepped if steps[n.day] < mid],
+        )
+    start, end = break_days
+    found += _split(
+        "break",
+        "Thanksgiving break",
+        "school days",
+        [n for n in nights if start <= n.day <= end],
+        [n for n in nights if not start <= n.day <= end],
+    )
+    if nights:
+        mid_onset = statistics.median(n.onset_h for n in nights)
+        found += _split(
+            "bedtime",
+            "Late bedtimes",
+            "early bedtimes",
+            [n for n in nights if n.onset_h > mid_onset],
+            [n for n in nights if n.onset_h <= mid_onset],
+        )
+    return found
+
+
+def _values(nights: list[Night], metric: str) -> list[float]:
+    return [n.values[metric] for n in nights if metric in n.values]
+
+
+def _headline(exp_label: str, row: dict[str, object]) -> str:
+    label, unit = METRICS[str(row["metric"])]
+    gap = float(str(row["gap"]))
+    sign = "+" if gap >= 0 else "\N{MINUS SIGN}"
+    return f"{exp_label}: {sign}{abs(gap):.0f} {unit} {label}"
+
+
+def person_cards(experiments: list[Experiment]) -> list[Card]:
+    rows: list[tuple[Experiment, dict[str, object]]] = []
+    for exp in experiments:
+        for metric in METRICS:
+            a, b = _values(exp.a, metric), _values(exp.b, metric)
+            if min(len(a), len(b)) < MIN_PER_SIDE:
+                continue
+            rows.append(
+                (
+                    exp,
+                    {
+                        "metric": metric,
+                        "label": METRICS[metric][0],
+                        "unit": METRICS[metric][1],
+                        "a_mean": round(statistics.fmean(a), 1),
+                        "b_mean": round(statistics.fmean(b), 1),
+                        "gap": round(statistics.fmean(a) - statistics.fmean(b), 1),
+                        "n_a": len(a),
+                        "n_b": len(b),
+                        "p": stats.permutation_p(a, b),
+                        "needed": stats.nights_needed(a, b),
+                    },
+                )
+            )
+    for (_, row), q in zip(
+        rows, stats.bh_adjust([float(str(r["p"])) for _, r in rows]), strict=True
+    ):
+        row["q"] = round(q, 4)
+        row["verdict"] = stats.verdict(
+            q=q, n_a=int(str(row["n_a"])), n_b=int(str(row["n_b"])), needed=_opt_int(row["needed"])
+        )
+    cards: list[Card] = []
+    for exp in experiments:
+        mine = sorted((r for e, r in rows if e is exp), key=lambda r: float(str(r["q"])))
+        if mine:
+            cards.append(
+                {
+                    "key": exp.key,
+                    "a_label": exp.a_label,
+                    "b_label": exp.b_label,
+                    "headline": _headline(exp.a_label, mine[0]),
+                    "verdict": mine[0]["verdict"],
+                    "rows": mine,
+                }
+            )
+    return cards
+
+
+def _opt_int(v: object) -> int | None:
+    return None if v is None else int(str(v))
+
+
+def room_cards(everyone: list[list[Experiment]]) -> list[dict[str, object]]:
+    """Each person against themselves, pooled: does the gap point the same way across people?"""
+    by_key: dict[str, list[Experiment]] = defaultdict(list)
+    for exps in everyone:
+        for e in exps:
+            by_key[e.key].append(e)
+    rows: list[dict[str, object]] = []
+    for key, exps in by_key.items():
+        for metric in METRICS:
+            gaps = [
+                statistics.fmean(a) - statistics.fmean(b)
+                for e in exps
+                if min(len(a := _values(e.a, metric)), len(b := _values(e.b, metric)))
+                >= MIN_PER_SIDE
+            ]
+            if len(gaps) >= MIN_PEOPLE_FOR_ROOM:
+                rows.append(
+                    {
+                        "key": key,
+                        "a_label": exps[0].a_label,
+                        "b_label": exps[0].b_label,
+                        "metric": metric,
+                        "label": METRICS[metric][0],
+                        "unit": METRICS[metric][1],
+                        "gap": round(statistics.fmean(gaps), 1),
+                        "people": len(gaps),
+                        "same_direction": sum(
+                            (g > 0) == (statistics.fmean(gaps) > 0) for g in gaps
+                        ),
+                        "p": stats.sign_flip_p(gaps),
+                    }
+                )
+    for row, q in zip(rows, stats.bh_adjust([float(str(r["p"])) for r in rows]), strict=True):
+        row["q"] = round(q, 4)
+        real = q < stats.ALPHA and int(str(row["people"])) >= MIN_PEOPLE_FOR_ROOM_REAL
+        row["verdict"] = "likely real" if real else f"not clear yet across {row['people']} people"
+        row["headline"] = _headline(str(row["a_label"]), row)
+    return sorted(rows, key=lambda r: (float(str(r["q"])), float(str(r["p"]))))
+
+
+def build_results(daily: Path, break_days: tuple[date, date]) -> Results:
+    people: list[PersonResult] = []
+    everyone: list[list[Experiment]] = []
+    for i, sleep_file in enumerate(sorted((daily / "sleep_and_scores").glob("*.csv")), start=1):
+        user = sleep_file.stem
+        nights = load_nights(sleep_file)
+        exps = find_experiments(
+            nights,
+            workout_days(daily / "workouts" / f"{user}.csv"),
+            steps_by_day(daily / "activity" / f"{user}.csv"),
+            break_days,
+        )
+        everyone.append(exps)
+        people.append({"label": f"P{i:02d}", "nights": len(nights), "cards": person_cards(exps)})
+    return {"people": people, "room": room_cards(everyone)}

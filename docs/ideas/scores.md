@@ -40,3 +40,7 @@ Top 3 by each judge:
 - **Body Clock:** wrist skin temp has a clear daily rhythm in 19 of 20 people, peaking between 1 AM and 10 AM local. Sleep midpoints spread from 3.6 to 8.6 h. The spread is real, so the globe pins will scatter. One band swings 14 °C, likely off-wrist, so we filter by wear. J3: don't lean on temperature alone; combine it with sleep midpoint and the nightly HR minimum.
 - **Hackathon Heartbeat:** 9 people have BBI around Friday's 6 PM kickoff. Six of them rise between 6:10 and 6:20 PM, for example 74→112 and 106→124 bpm. The moment is in the data.
 - **J3's science notes:** "doomscroll" claims phone use the band can't see, so call it awake in bed. In Sync is mostly shared activity unless detrended. Pulse Dice's BBI digits are quantized at 20 ms, not random.
+
+## Switch (Dec 5, 6:40 PM)
+
+After Body Clock was scaffolded, Toyeshh switched the entry to Lab Rat (concept from the second idea round, est. 7.4). The Body Clock pitch and scaffold stay in git history.

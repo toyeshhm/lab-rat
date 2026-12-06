@@ -1,4 +1,4 @@
-"""Backend for the web app: serves the prepared summaries and proxies live Sensor Bio calls."""
+"""Backend for the web app: serves the result cards and proxies live Sensor Bio calls."""
 
 import json
 import os
@@ -10,12 +10,12 @@ import httpx
 from fastapi import FastAPI, HTTPException
 from fastapi import Path as PathParam
 
-from bodyclock import sensorbio
+from labrat import sensorbio
 
-SUMMARY = Path(os.environ.get("BODYCLOCK_SUMMARY", "data/summary.json"))
+RESULTS = Path(os.environ.get("LABRAT_RESULTS", "data/results.json"))
 UserId = Annotated[str, PathParam(pattern=r"^[A-Za-z0-9_-]{1,64}$")]
 
-app = FastAPI(title="Body Clock")
+app = FastAPI(title="Lab Rat")
 
 
 @app.get("/api/health")
@@ -23,11 +23,11 @@ def health() -> dict[str, bool]:
     return {"ok": True}
 
 
-@app.get("/api/people")
-def people() -> object:
-    if not SUMMARY.exists():
-        raise HTTPException(404, f"{SUMMARY} not found: run `make prep` first")
-    result: object = json.loads(SUMMARY.read_text())
+@app.get("/api/results")
+def results() -> object:
+    if not RESULTS.exists():
+        raise HTTPException(404, f"{RESULTS} not found: run `make prep` first")
+    result: object = json.loads(RESULTS.read_text())
     return result
 
 

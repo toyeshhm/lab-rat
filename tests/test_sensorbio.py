@@ -5,7 +5,7 @@ import os
 import httpx
 import pytest
 
-from bodyclock import sensorbio
+from labrat import sensorbio
 
 
 def test_speaks_http2_so_api_does_not_reject_protocol() -> None:
